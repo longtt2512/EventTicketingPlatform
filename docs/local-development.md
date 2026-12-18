@@ -3,6 +3,22 @@
 Java 21, Node 20, npm, Docker Compose and the checked-in Gradle wrapper are
 required. Run commands from the repository root unless a directory is shown.
 
+## Start the full development stack
+
+With Docker running, Python 3 and GNU Make installed, run `make dev` at the
+repository root. It starts the five Docker dependencies, installs frontend
+packages when needed, builds all ten Spring Boot services and four Angular
+portals, then restarts the app and waits for readiness.
+
+Open [Customer](http://localhost:14200/), [Organizer](http://localhost:14200/org/),
+[Admin](http://localhost:14200/admin/) or [Staff](http://localhost:14200/staff/).
+The generated admin login is in `.runtime/dev/credentials.json`.
+
+The `event-ticketing-dev` Compose project starts with its own database and uses
+the same ports as validation. Run one stack at a time. Use `make stop` to stop
+dev and retain its data, `make start` to resume the last build, and `make dev`
+after changing source code. Run `make help` for all commands.
+
 ## Isolation and ownership
 
 The existing `infra/local/docker-compose.yml` project and its data are user
