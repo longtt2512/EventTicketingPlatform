@@ -9,5 +9,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @Configuration
 @EnableScheduling
 public class SecretConfiguration {
-    @Bean SecretCipher secretCipher(@Value("${app.data-encryption-key}") String key) { return new SecretCipher(key); }
+  @Bean
+  SecretCipher secretCipher(@Value("${app.data-encryption-key}") String key) {
+    return new SecretCipher(key);
+  }
 }

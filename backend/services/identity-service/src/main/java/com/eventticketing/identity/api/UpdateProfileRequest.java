@@ -5,5 +5,6 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record UpdateProfileRequest(
-        @NotBlank @Size(max = 160) String displayName,
-        @NotBlank @Pattern(regexp = "vi|en") String preferredLocale) {}
+    @NotBlank @Size(max = 160) String displayName,
+    @NotBlank @Pattern(regexp = "vi|en") String preferredLocale) {
+}

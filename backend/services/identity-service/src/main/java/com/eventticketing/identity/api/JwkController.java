@@ -10,14 +10,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/.well-known")
 public class JwkController {
-    private final RSAKey rsaKey;
+  private final RSAKey rsaKey;
 
-    public JwkController(RSAKey rsaKey) {
-        this.rsaKey = rsaKey;
-    }
+  public JwkController(RSAKey rsaKey) {
+    this.rsaKey = rsaKey;
+  }
 
-    @GetMapping("/jwks.json")
-    public Object keys() {
-        return new JWKSet(rsaKey.toPublicJWK()).toJSONObject();
-    }
+  @GetMapping("/jwks.json")
+  public Object keys() {
+    return new JWKSet(rsaKey.toPublicJWK()).toJSONObject();
+  }
 }
