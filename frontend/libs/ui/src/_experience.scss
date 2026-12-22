@@ -27,7 +27,6 @@
 .customer-frame .account-sidebar a.active { border-radius: 9px; background: #ede5ff; }
 .customer-frame .mobile-navigation { background: #fffefa; }
 .customer-frame .mobile-navigation a.active { background: #eee8ff; border-radius: 10px; }
-.customer-frame .mobile-navigation a { padding-inline: 10px; }
 
 .main-content.home-content { padding: 0; max-width: none; }
 .home-hero { background: var(--customer-lilac); color: var(--customer-ink); }
@@ -70,7 +69,7 @@
 .home-events .section-heading a { font-size: 14px; }
 .home-event-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 24px; }
 .event-card { border: 1px solid #e6deee; border-radius: 14px; overflow: hidden; background: white; }
-.event-card > a { height: 100%; display: flex; flex-direction: column; }
+.event-card { position: relative; display: flex; flex-direction: column; }
 .event-card-art { position: relative; }
 .event-card-art etp-event-image { width: 100%; aspect-ratio: 1.85; }
 .event-category-tag { position: absolute; left: 14px; bottom: 14px; padding: 6px 10px; border-radius: 6px; background: #ffeed9; color: #543317; font-size: 12px; font-weight: 600; }
@@ -125,7 +124,7 @@
 .customer-frame .ticket-detail { border-radius: 16px; border-color: #dcd0e7; }
 .customer-frame .ticket-credential { background: #fffef8; }.customer-frame .ticket-description .small { font-size: 12px; }
 .customer-frame .profile-settings .panel { border-radius: 14px; }
-.customer-frame .empty-state:not(.notice) { background: #f4efff; border-radius: 14px; padding: 32px 24px; }
+.customer-frame .empty-state:not(.notice) { --muted: #475569; background: #f4efff; border-radius: 14px; padding: 32px 24px; }
 .customer-frame .orders-list { border-radius: 14px; }.customer-frame .orders-list .empty-state { border-radius: 0; }
 .customer-frame :is(.order-list-row,.purchase-summary) .small { font-size: 12px; }
 @media(prefers-reduced-motion:no-preference) {
@@ -139,8 +138,8 @@
   .home-event-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media(max-width:767px) {
-  .home-hero-inner { grid-template-columns: 1fr; padding: 32px 24px; gap: 30px; }
-  .home-hero-copy { padding: 0; }.home-hero h1 { font-size: 2.8rem; margin-bottom: 18px; }.home-hero p { font-size: 15px; margin-bottom: 22px; }
+  .home-hero-inner { grid-template-columns: minmax(0, 1fr); padding: 32px 24px; gap: 30px; }
+  .home-hero-copy { padding: 0; }.home-hero h1 { font-size: min(2.8rem, 15vw); margin-bottom: 18px; }.home-hero p { font-size: 15px; margin-bottom: 22px; }
   .home-hero-art { width: 100%; height: auto; padding: 6px; }.hero-event-caption { min-height: 190px; padding: 22px; }.hero-event-caption strong { font-size: 1.7rem; }.hero-ticket-stub { padding: 18px 20px; gap: 14px; }
   .hero-spark-one { top: -9px; left: -9px; width: 28px; height: 28px; }.hero-spark-two { right: -6px; bottom: -9px; width: 24px; height: 24px; }.hero-confetti { width: 12px; height: 28px; top: -12px; }
   .home-categories,.home-events { padding: 28px 16px; }.home-categories h2 { font-size: 1.4rem; line-height: 1.5; }

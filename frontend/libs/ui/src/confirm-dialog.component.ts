@@ -1,5 +1,17 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, signal } from '@angular/core';
 
+/** Keep both tab directions inside the active modal, including at its boundaries. */
+export function trapDialogTab(event: KeyboardEvent): void {
+  if (event.key !== 'Tab' || !(event.currentTarget instanceof HTMLDialogElement)) return;
+  const controls = event.currentTarget.querySelectorAll<HTMLElement>('a[href], button:enabled, textarea:enabled');
+  const first = controls[0], last = controls[controls.length - 1];
+  const boundary = event.shiftKey ? first : last;
+  if (boundary && document.activeElement === boundary) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  }
+}
+
 export interface Confirmation {
   title: string;
   subject: string;
@@ -52,13 +64,7 @@ export class ConfirmDialogComponent implements AfterViewInit, OnDestroy {
     this.resolved.emit(true);
   }
   cancel(event: Event): void { event.preventDefault(); this.resolved.emit(false); }
-  trapTab(event: KeyboardEvent): void {
-    if (event.key !== 'Tab') return;
-    const controls = this.dialog.nativeElement.querySelectorAll<HTMLElement>('button:not(:disabled),textarea:not(:disabled)');
-    const first = controls[0], last = controls[controls.length - 1];
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-  }
+  readonly trapTab = trapDialogTab;
   ngOnDestroy(): void {
     this.dialog.nativeElement.close();
     if (this.previousFocus?.isConnected) this.previousFocus.focus();

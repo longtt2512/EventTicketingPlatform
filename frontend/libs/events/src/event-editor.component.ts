@@ -1,7 +1,7 @@
 import { refreshOnReturn } from '@event-ticketing/ui';
 import { activityLabel } from '../../ui/src/activity-labels';
-import { ChangeDetectionStrategy, Component, DestroyRef, ViewChild, inject, signal } from '@angular/core';
-import { FormsModule, NgForm } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, DestroyRef, Directive, ViewChild, inject, signal } from '@angular/core';
+import { FormsModule, NG_VALIDATORS, NgForm, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
@@ -11,8 +11,16 @@ import { AttendeeRecord, CATEGORIES, EventDetail,EventInput,EventHistory,label,d
 import { EventDateDirective, eventDateError } from './event-date.directive';
 import { EventImageComponent } from './event-image.component';
 import { TicketEditorComponent } from './ticket-editor.component';
+
+// Number inputs support step, but Angular's template forms also need an integer validator.
+@Directive({
+  selector: 'input[etpInteger]',
+  providers: [{ provide: NG_VALIDATORS, useValue: Validators.pattern(/^\d+$/), multi: true }],
+})
+class IntegerDirective {}
+
 @Component({
-    selector: 'etp-event-editor', imports: [FormsModule, RouterLink, EventDateDirective, ...FORM_FEEDBACK, UnsavedChangesDirective, ConfirmDialogComponent, EventImageComponent, TicketEditorComponent], changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './event-editor.component.html', styleUrl: './event-editor.component.scss'
+    selector: 'etp-event-editor', imports: [FormsModule, RouterLink, EventDateDirective, IntegerDirective, ...FORM_FEEDBACK, UnsavedChangesDirective, ConfirmDialogComponent, EventImageComponent, TicketEditorComponent], changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './event-editor.component.html', styleUrl: './event-editor.component.scss'
 })
 export class EventEditorComponent {
  private readonly api=inject(EventApi);private readonly route=inject(ActivatedRoute);private readonly router=inject(Router);private readonly destroy=inject(DestroyRef);

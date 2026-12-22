@@ -10,7 +10,7 @@
 @if(workspace==='checkin'&&!busy()){
 <section class="panel onboarding-panel"><h2>{{assigned()>0?'Bạn đã được phân công sự kiện':session.user()?.roles?.includes('CHECKIN_STAFF')?'Chờ phân công sự kiện':'Chờ cấp quyền soát vé'}}</h2>
 @if(assigned()>0){<p>Bạn có {{assigned()}} sự kiện được phân công. Mở danh sách để chọn sự kiện cần soát vé.</p>}
-@else{<ol><li>Tài khoản đã xác thực email: <strong>{{session.user()?.email}}</strong>.</li><li>Chủ tổ chức thêm email này trong Thành viên, chọn quyền Soát vé.</li><li>Chủ tổ chức phân công bạn cho sự kiện. Chỉ phân công còn hiệu lực tại tổ chức đang hoạt động được sử dụng.</li></ol><p>Các quyền mua vé của tài khoản vẫn được giữ. Quyền soát vé được cấp riêng theo tổ chức và sự kiện.</p>}
+@else{<ol><li>Tài khoản đã xác thực email: <strong class="wrap">{{session.user()?.email}}</strong>.</li><li>Chủ tổ chức thêm email này trong Thành viên, chọn quyền Soát vé.</li><li>Chủ tổ chức phân công bạn cho sự kiện. Chỉ phân công còn hiệu lực tại tổ chức đang hoạt động được sử dụng.</li></ol><p>Các quyền mua vé của tài khoản vẫn được giữ. Quyền soát vé được cấp riêng theo tổ chức và sự kiện.</p>}
 <button class="secondary" [disabled]="accessRefreshing()" (click)="refreshAccess()">Cập nhật quyền truy cập</button></section>}
 @if(error()){<p class="notice error" role="alert">{{error()}}</p><button class="secondary" (click)="load()">Thử tải lại</button>}
 @if(busy()){<p role="status">Đang tải tổng quan…</p>}

@@ -16,7 +16,7 @@ import { errorMessage } from './feedback';
     <nav class="profile-tabs" aria-label="Cài đặt tài khoản"><button class="quiet" [attr.aria-current]="tab()==='profile'?'page':null" (click)="tab.set('profile')">Thông tin cá nhân</button><button class="quiet" [attr.aria-current]="tab()==='security'?'page':null" (click)="tab.set('security')">Bảo mật</button></nav><div class="profile-settings" [etpUnsavedChanges]="hasUnsavedChanges()">
       <section class="panel" aria-labelledby="profile-title" [hidden]="tab()!=='profile'">
         <h2 id="profile-title">Thông tin cá nhân</h2>
-        <p class="muted">{{ session.user()?.email }}</p>
+        <p class="muted wrap">{{ session.user()?.email }}</p>
         <p class="small wrap">Mã người dùng: <code>{{ session.user()?.id }}</code></p>
         <form etpForm [formGroup]="profile" (ngSubmit)="save()">
           <label for="display-name">Họ tên</label><input etpField id="display-name" formControlName="displayName" autocomplete="name" maxlength="160" required>

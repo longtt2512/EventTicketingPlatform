@@ -7,27 +7,48 @@
     </aside>
   } @else {
     @if(portal()) {
-      <aside class="portal-sidebar" [class.is-open]="menuOpen()" id="portal-navigation">
-        <a class="brand portal-brand" routerLink="/home" aria-label="ETP — trang chủ"><img src="/assets/etp/icons/brand/etp-mark.svg" alt="" width="34" height="34"><span>ETP<small>{{workspace==='admin'?'PLATFORM ADMIN':'ORGANIZER PORTAL'}}</small></span></a>
+      <ng-template #portalLinks>
+        <a class="brand portal-brand" routerLink="/home"><img src="/assets/etp/icons/brand/etp-mark.svg" alt="" width="34" height="34"><span>ETP<small>{{workspace==='admin'?'PLATFORM ADMIN':'ORGANIZER PORTAL'}}</small></span><span class="visually-hidden">Trang chủ</span></a>
         <a class="workspace-switch" [routerLink]="workspace==='admin'?'/home':'/organizations'"><span class="workspace-symbol">{{workspace==='admin'?'E':'O'}}</span><span>{{workspace==='admin'?'ETP Operations':'Không gian tổ chức'}}<small>{{workspaceName}}</small></span><etp-icon name="chevron-down"/></a>
         <nav aria-label="Điều hướng chính">@for(item of navigation();track item.path){@if(item.group){<p class="nav-group">{{item.group}}</p>}<a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{exact:item.path==='/home'}"><etp-icon [name]="item.icon"/><span>{{item.label}}</span></a>}</nav>
-        <a routerLink="/profile" class="sidebar-account"><span class="avatar">{{initials()}}</span><span>{{session.user()?.displayName}}<small>{{workspaceName}}</small></span><etp-icon name="chevron-right"/></a>
-      </aside>
+        <a routerLink="/profile" class="sidebar-account"><span class="avatar" aria-hidden="true">{{initials()}}</span><span>{{session.user()?.displayName}}<small>{{workspaceName}}</small></span><etp-icon name="chevron-right"/></a>
+      </ng-template>
+      @if (mobile()) {
+        <dialog #drawer class="portal-sidebar" id="portal-navigation" aria-label="Điều hướng chính"
+                (keydown)="trapTab($event)" (close)="menuButton()?.nativeElement?.focus()">
+          <button type="button" class="icon-button drawer-close" aria-label="Đóng điều hướng" (click)="drawer.close()">
+            <etp-icon name="close"/>
+          </button>
+          <ng-container [ngTemplateOutlet]="portalLinks"/>
+        </dialog>
+      } @else {
+        <aside class="portal-sidebar" id="portal-navigation">
+          <ng-container [ngTemplateOutlet]="portalLinks"/>
+        </aside>
+      }
     }
     <header class="topbar">
       @if(portal()) {
-        <button type="button" class="icon-button portal-menu" aria-label="Mở điều hướng" [attr.aria-expanded]="menuOpen()" aria-controls="portal-navigation" (click)="menuOpen.set(!menuOpen())"><etp-icon name="menu"/></button>
+        <button #menuButton type="button" class="icon-button portal-menu" aria-label="Mở điều hướng"
+                [attr.aria-expanded]="drawer()?.nativeElement?.open ?? false" aria-controls="portal-navigation"
+                aria-haspopup="dialog" (click)="drawer()?.nativeElement?.showModal()"><etp-icon name="menu"/></button>
         <p class="workspace-breadcrumb"><span>{{workspace==='admin'?'Admin Console':'Organizer Workspace'}}</span><span aria-hidden="true">/</span>{{currentSection()}}</p>
       } @else {
-        <a class="brand" routerLink="/home" aria-label="Event Ticketing — trang chủ"><img src="/assets/etp/icons/brand/etp-mark.svg" alt="" width="34" height="34"><span>ETP</span></a>
+        <a class="brand" routerLink="/home" aria-label="ETP — trang chủ"><img src="/assets/etp/icons/brand/etp-mark.svg" alt="" width="34" height="34"><span>ETP</span></a>
         @if(workspace==='customer') {
           <nav class="customer-navigation" aria-label="Điều hướng chính"><a routerLink="/home" routerLinkActive="active">Khám phá</a><a routerLink="/events" routerLinkActive="active">Sự kiện</a><a routerLink="/account/tickets" routerLinkActive="active">Vé của tôi</a><a routerLink="/account/orders" routerLinkActive="active">Đơn hàng</a></nav>
-          <form class="header-search" (ngSubmit)="findEvents()"><etp-icon name="search"/><input type="search" name="headerSearch" [(ngModel)]="search" placeholder="Tìm sự kiện, địa điểm…" aria-label="Tìm sự kiện, địa điểm"><button class="visually-hidden" type="submit">Tìm kiếm</button></form>
+          <form class="header-search" (ngSubmit)="findEvents()">
+            <input type="search" name="headerSearch" [(ngModel)]="search" placeholder="Tìm sự kiện, địa điểm…" aria-label="Tìm sự kiện, địa điểm">
+            <button type="submit" class="icon-button" aria-label="Tìm kiếm"><etp-icon name="search"/></button>
+          </form>
         } @else if(workspace==='checkin') { <a class="checkin-home" routerLink="/check-in/events">Soát vé sự kiện</a> } @else { <span class="workspace-name">{{workspaceName}}</span> }
       }
       <div class="account-nav">
         @if(session.isAuthenticated()) {
-          <a class="account-link" routerLink="/profile" [attr.aria-label]="session.user()?.displayName"><span class="avatar">{{initials()}}</span><span class="account-display-name">{{session.user()?.displayName}}</span></a>
+          <a class="account-link" routerLink="/profile" [attr.aria-label]="session.user()?.displayName" title="Hồ sơ cá nhân">
+            <span class="avatar" aria-hidden="true" [attr.data-initials]="initials()"></span>
+            <span class="account-display-name">{{session.user()?.displayName}}</span>
+          </a>
           <button type="button" class="icon-button" aria-label="Đăng xuất" title="Đăng xuất" [disabled]="loggingOut()" (click)="logout()"><etp-icon name="logout"/></button>
         } @else { <a routerLink="/login">Đăng nhập</a><a class="button-link register-link" routerLink="/register">Đăng ký</a> }
       </div>

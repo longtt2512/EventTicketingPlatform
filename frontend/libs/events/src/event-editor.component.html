@@ -60,7 +60,7 @@
         <div class="field"><label for="venue-address">Địa chỉ</label><input etpField [etpRequiredForReview]="true" id="venue-address" name="venueAddress" [(ngModel)]="input.venueAddress" maxlength="500"></div>
         <div class="form-grid">
           <div class="field"><label for="event-city">Thành phố</label><input etpField [etpRequiredForReview]="true" id="event-city" name="city" [(ngModel)]="input.city" maxlength="100"></div>
-          <div class="field"><label for="event-capacity">Sức chứa tối đa</label><input etpField [etpRequiredForReview]="true" id="event-capacity" type="number" name="capacity" [(ngModel)]="input.capacity" min="1" step="1" pattern="[0-9]+"></div>
+          <div class="field"><label for="event-capacity">Sức chứa tối đa</label><input etpField [etpRequiredForReview]="true" id="event-capacity" type="number" name="capacity" [(ngModel)]="input.capacity" min="1" step="1" etpInteger></div>
           <div class="field"><label for="event-start">Bắt đầu sự kiện</label><input etpField [etpRequiredForReview]="true" id="event-start" etpEventDate="start" [eventTimezone]="input.timezone" [min]="earliestDate()" type="datetime-local" name="start" [(ngModel)]="start"></div>
           <div class="field"><label for="event-end">Kết thúc sự kiện</label><input etpField [etpRequiredForReview]="true" id="event-end" etpEventDate="end" [eventStart]="start" [eventTimezone]="input.timezone" [min]="start||earliestDate()" type="datetime-local" name="end" [(ngModel)]="end"></div>
         </div>
@@ -71,7 +71,7 @@
   @if(editable()){
     <footer class="form-footer">
       <p class="small" role="status">{{uploading()?'Đang tải ảnh…':busy()?'Đang lưu…':error()?'Chưa lưu được thay đổi':contentDirty()?'Có thay đổi chưa lưu':'Đã lưu bản nháp'}}</p>
-      <div class="step-actions">
+      <div class="actions step-actions">
         @if(step()>1){<button type="button" class="quiet" [disabled]="busy()||uploading()" (click)="go(step()-1)">Quay lại</button>}
         <button type="submit" value="draft" class="secondary" [disabled]="busy()||uploading()">Lưu bản nháp</button>
         <button type="submit" value="next" [disabled]="busy()||uploading()">Lưu và tiếp tục</button>
@@ -91,5 +91,5 @@
 </section>
 }@else if(busy()){<p role="status" class="notice">Đang tải sự kiện…</p>}
 @if(confirmation.current();as confirm){<etp-confirm-dialog [confirmation]="confirm" (resolved)="confirmation.resolve($event)"/>}
-@if(event();as e){@if(step()===4){<nav class="event-operations" aria-label="Vận hành sự kiện"><a [routerLink]="['/organizations',e.organizationId,'events',e.id,'orders']">Xem đơn hàng của sự kiện</a><a [routerLink]="['/check-in/events',e.id,'stats']">Thống kê check-in</a></nav>}}
+@if(event();as e){@if(step()===4){<nav class="actions event-operations" aria-label="Vận hành sự kiện"><a [routerLink]="['/organizations',e.organizationId,'events',e.id,'orders']">Xem đơn hàng của sự kiện</a><a [routerLink]="['/check-in/events',e.id,'stats']">Thống kê check-in</a></nav>}}
 </div>

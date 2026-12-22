@@ -28,14 +28,31 @@ describe('Mockup home with live discovery',()=>{
  });
  it('uses the event identity for links and prefers a featured event in the loaded collection',()=>{
   const f=TestBed.createComponent(HomeDiscoveryComponent);f.detectChanges();
-  const event={id:'first',name:'Tên sự kiện thật',category:'Workshop',bannerMediaId:null,startAt:'2027-01-02T12:00:00Z',timezone:'Asia/Ho_Chi_Minh',city:'Hà Nội',minPrice:0,featured:false};
+  const event={id:'first',name:'Tên sự kiện thật',category:'Workshop',bannerMediaId:null,startAt:'2027-01-01T18:00:00.123456Z',timezone:'Asia/Ho_Chi_Minh',city:'Hà Nội',minPrice:0,featured:false};
   http.expectOne(r=>r.url.endsWith('/discover/events')).flush({data:[event,{...event,id:'featured',name:'Sự kiện nổi bật',featured:true}],nextCursor:null});f.detectChanges();
   expect(f.componentInstance.hero()?.id).toBe('featured');
   expect(f.nativeElement.querySelector('a.hero-secondary').getAttribute('href')).toBe('/events/featured');
+  const day = f.nativeElement.querySelector('.hero-ticket-stub time') as HTMLTimeElement;
+  expect(day.dateTime).toBe('2027-01-02');
+  expect(day.textContent).toBe('02/01/2027');
+  expect(f.nativeElement.querySelector('.event-card h2 a').textContent).toBe(event.name);
   expect(f.nativeElement.querySelectorAll('etp-event-card').length).toBe(2);
   expect(f.nativeElement.textContent).toContain('Miễn phí');
  });
- it('prioritizes uploaded media and falls back to text-free supplied art after failure',()=>{
+ it('grows a narrow ticket cover to keep the entire fallback title visible', () => {
+  const fixture = TestBed.createComponent(EventImageComponent);
+  const cover = fixture.nativeElement as HTMLElement;
+  cover.style.width = '286px';
+  cover.style.aspectRatio = '2.5';
+  fixture.componentRef.setInput('title', 'Hội thảo trải nghiệm công nghệ và sáng tạo dành cho cộng đồng');
+  fixture.detectChanges();
+  const title = cover.querySelector('span')!;
+  title.style.fontSize = '35px';
+  const bounds = cover.getBoundingClientRect();
+  expect(title.getBoundingClientRect().bottom).toBeLessThanOrEqual(bounds.bottom);
+  expect(cover.scrollWidth).toBeLessThanOrEqual(cover.clientWidth);
+ });
+ it('prioritizes uploaded media and falls back to supplied art after failure',()=>{
   const f=TestBed.createComponent(EventImageComponent);f.componentRef.setInput('mediaId','media');f.componentRef.setInput('title','Sự kiện thật');f.componentRef.setInput('category','Sports');f.detectChanges();
   http.expectOne('/api/v1/media/media/download').flush({url:'/real-cover.png'});f.detectChanges();
   expect(f.nativeElement.querySelector('img').getAttribute('src')).toBe('/real-cover.png');

@@ -5,6 +5,6 @@
 @for(m of members();track m.userId){<tr><td>{{m.displayName||'Chủ sở hữu'}}<br><span class="small">{{m.email}}</span></td><td>{{m.owner?'Chủ sở hữu':label(m.permission)}}</td><td>{{label(m.status)}}</td><td>@if(organization.owner&&!m.owner&&m.status==='ACTIVE'&&organization.status==='ACTIVE'){<button class="danger" [disabled]="busy()" (click)="revoke(m)">Thu hồi thành viên</button>}</td></tr>}
 </tbody></table></div>@if(error()){<button class="secondary" [disabled]="busy()" (click)="load()">Thử lại</button>}</section>
 @if(organization.owner&&organization.status==='ACTIVE'){<section class="panel"><h2>Thêm thành viên</h2><p class="muted">Người dùng cần đăng ký và xác thực email trước khi được thêm.</p>
-<form etpForm #form="ngForm" (ngSubmit)="add()"><label for="member-email">Email thành viên</label><input etpField id="member-email" name="email" type="email" [(ngModel)]="email" required email maxlength="320">
+<form etpForm #form="ngForm" (ngSubmit)="add()"><label for="member-email">Email thành viên</label><input etpField id="member-email" name="email" type="email" [(ngModel)]="email" required [email]="true" maxlength="320">
 <label for="member-permission">Quyền thành viên</label><select etpField id="member-permission" name="permission" [(ngModel)]="permission"><option value="CHECKIN">Soát vé</option><option value="MANAGEMENT">Quản lý tổ chức và phân công</option><option value="FINANCE">Xem tài khoản nhận tiền</option></select>
 <button [disabled]="busy()">Thêm thành viên</button></form></section>}

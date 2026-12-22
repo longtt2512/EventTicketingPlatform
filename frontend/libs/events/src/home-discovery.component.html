@@ -7,9 +7,19 @@
     </div>
     <div class="home-hero-art">
       @if(hero();as e){
-        <a class="hero-secondary hero-event-ticket" [routerLink]="['/events',e.id]" [attr.aria-label]="'Khám phá '+e.name" [style.background-image]="'url('+art(e.category)+')'">
+        <a class="hero-secondary hero-event-ticket" [routerLink]="['/events',e.id]" [style.background-image]="'url('+art(e.category)+')'">
           <div class="hero-event-caption"><span class="hero-ticket-category">{{categoryName(e.category)}}</span><strong>{{e.name}}</strong><span><etp-icon name="map-pin" tone="white"/>{{e.city}}</span></div>
-          <div class="hero-ticket-stub"><time><etp-icon name="calendar" tone="indigo"/>{{day(e.startAt,e.timezone)}}</time><span>Xem sự kiện <etp-icon name="arrow-right" tone="indigo"/></span></div>
+          <div class="hero-ticket-stub">
+            <span>
+              <etp-icon name="calendar" tone="indigo"/>
+              @if (heroDate(); as isoDay) {
+                <time [attr.datetime]="isoDay">{{day(e.startAt, e.timezone)}}</time>
+              } @else {
+                {{day(e.startAt, e.timezone)}}
+              }
+            </span>
+            <span>Xem sự kiện <etp-icon name="arrow-right" tone="indigo"/></span>
+          </div>
         </a>
       }@else{
         <div class="hero-empty-art" aria-hidden="true"><etp-icon name="ticket" tone="indigo"/><span>Hẹn bạn ở<br>trải nghiệm tiếp theo.</span></div>

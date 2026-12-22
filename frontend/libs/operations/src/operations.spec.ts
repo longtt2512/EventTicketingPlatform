@@ -27,6 +27,38 @@ import { CategoriesComponent } from './categories.component';
 import { AuditComponent } from './audit.component';
 import { AdminOrdersComponent } from './admin-orders.component';
 describe('Admin operational state',()=>{
+ it('keeps detail when appending audit rows but clears stale results as soon as filters change', () => {
+   const http = setup(AuditComponent);
+   const fixture = TestBed.createComponent(AuditComponent);
+   const component = fixture.componentInstance;
+   const row = {
+     id: 'previous', source: 'finance', action: 'SETTING_CHANGED', details: {},
+     actor_id: null, resource_id: null, occurred_at: '2026-11-20T00:00:00Z',
+   };
+   const path = '/api/v1/admin/audit-logs';
+   http.expectOne(path).flush({ data: [row], sources: [], nextCursor: 'cursor' });
+   component.open(row);
+   component.load(true);
+   http.expectOne(r => r.url === path && r.params.get('cursor') === 'cursor')
+     .flush({ data: [], sources: [], nextCursor: 'more' });
+   expect(component.selected()).toEqual(row);
+
+   component.action = 'MEMBER_ADDED';
+   component.load();
+   fixture.detectChanges();
+   expect(component.selected()).toBeNull();
+   expect(component.next()).toBeNull();
+   expect(fixture.nativeElement.querySelector('tbody button')).toBeNull();
+   expect(fixture.nativeElement.textContent).not.toContain('Không có bản ghi phù hợp');
+   const next = http.expectOne(r => r.url === path && r.params.get('action') === 'MEMBER_ADDED');
+   expect(next.request.params.has('cursor')).toBeFalse();
+   next.flush({ data: [{ ...row, action: 'MEMBER_ADDED', id: 'new' }], sources: [], nextCursor: null });
+   fixture.detectChanges();
+   fixture.nativeElement.querySelector('tbody button').click();
+   expect(component.selected()?.id).toBe('new');
+   http.verify();
+   fixture.destroy();
+ });
  it('preserves unsaved values on refresh and keeps a failed setting change recoverable',()=>{const http=setup(SettingsComponent),f=TestBed.createComponent(SettingsComponent),c=f.componentInstance;const settings={settings:[{key:'reminderLeadHours',value:24,version:0,editable:true},{key:'supportEmail',value:'',version:0,editable:true}],fixedPolicies:{reservationMinutes:10,checkinBeforeHours:2,timezone:'Asia/Ho_Chi_Minh'}};http.expectOne('/api/v1/admin/settings').flush(settings);c.values['reminderLeadHours']=48;c.reasons['reminderLeadHours']='Change reminder window';c.dirty=true;c.load();http.expectOne('/api/v1/admin/settings').flush(settings);expect(c.values['reminderLeadHours']).toBe(48);c.save(c.settings()!.settings[0]);http.expectNone(r=>r.method==='PATCH');c.confirmation.resolve(true);const r=http.expectOne('/api/v1/admin/settings/reminderLeadHours');expect(r.request.headers.get('If-Match')).toBe('0');r.flush({detail:'Stale setting'},{status:409,statusText:'Conflict'});expect(c.hasUnsavedChanges()).toBeTrue();expect(c.values['reminderLeadHours']).toBe(48);c.save(c.settings()!.settings[0]);c.confirmation.resolve(true);http.expectOne('/api/v1/admin/settings/reminderLeadHours').flush({...settings,settings:[{...settings.settings[0],value:48,version:1},settings.settings[1]]});expect(c.hasUnsavedChanges()).toBeFalse();http.verify();f.destroy();});
  it('deactivates a category only after reason and confirmation while preserving rows',()=>{const http=setup(CategoriesComponent),f=TestBed.createComponent(CategoriesComponent),c=f.componentInstance;const row={id:'category',name:'Workshop',active:true,version:2};http.expectOne('/api/v1/admin/categories').flush({data:[row],nextCursor:'next',hasMore:true});c.toggle(row);http.expectNone(r=>r.method==='PATCH');c.confirmation.resolve(false);c.toggle(row);c.reason='No longer open for selection';c.confirmation.resolve(false);http.expectNone(r=>r.method==='PATCH');c.toggle(row);c.reason='No longer open for selection';c.confirmation.resolve(true);const r=http.expectOne('/api/v1/admin/categories/category');expect(r.request.body.active).toBeFalse();expect(r.request.headers.get('If-Match')).toBe('2');r.flush({...row,active:false,version:3});expect(c.rows()[0].name).toBe('Workshop');expect(c.rows()[0].active).toBeFalse();expect(c.reason).toBe('');http.verify();f.destroy();});
  it('keeps a new category name after failure and allows retry',()=>{const http=setup(CategoriesComponent),f=TestBed.createComponent(CategoriesComponent),c=f.componentInstance;http.expectOne('/api/v1/admin/categories').flush({data:[],hasMore:false,nextCursor:null});c.name='New category';c.create();http.expectOne(r=>r.method==='POST').flush({detail:'Duplicate category'},{status:409,statusText:'Conflict'});expect(c.name).toBe('New category');c.name='New unique category';c.create();http.expectOne(r=>r.method==='POST').flush({id:'new'});http.expectOne('/api/v1/admin/categories').flush({data:[],hasMore:false,nextCursor:null});expect(c.hasUnsavedChanges()).toBeFalse();http.verify();f.destroy();});

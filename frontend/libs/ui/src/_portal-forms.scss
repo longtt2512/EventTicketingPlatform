@@ -1,5 +1,20 @@
 /* Shared operational rhythm: headings, fields, explanations and decisions. */
 .operation-form > .actions { margin-block: 20px 24px; }
+.operation-filter {
+  flex-flow: row wrap;
+  align-items: end;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding: 20px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.operation-filter > div { flex: 1 1 max(196px, 14em); min-width: 0; }
+.operation-filter > div:has(input[type=datetime-local]) { flex-basis: max(248px, 16em); }
+.operation-filter > button { align-self: end; margin: 0; }
+.operation-filter label { display: block; margin: 0 0 8px; }
+.panel > .operation-filter { border: 0; padding: 0; background: transparent; }
 .portal-frame .panel > label,
 .portal-frame .panel > input + label,
 .portal-frame .panel > textarea + label,
@@ -39,6 +54,7 @@ etp-password-field .password-toggle { grid-area: 1 / 2 / 2 / 3; z-index: 1; alig
 etp-password-field .password-toggle:hover { background: var(--soft); color: var(--primary); }
 etp-password-field .password-toggle svg { width: 22px; height: 22px; }
 @media(max-width:767px) {
+  .operation-filter { padding: 16px; }
   .section-navigation { gap: 4px 14px; }
   .section-navigation :is(button,a).secondary { font-size: .8125rem; text-align: left; }
   .portal-frame .panel { padding: 20px; }

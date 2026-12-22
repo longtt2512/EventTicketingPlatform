@@ -21,7 +21,7 @@ import { Application, ApplicationInput, OrganizationApi, statusLabel, downloadBl
  <section class="panel"><h2>Thông tin xác minh</h2><form etpForm #form="ngForm" (ngSubmit)="sendBack ? resubmit() : submit()">
  <fieldset [disabled]="busy()||readOnly()" style="border:0;padding:0;min-width:0">
  <label for="legal-name">Tên pháp lý tổ chức</label><input etpField id="legal-name" name="organizationName" [(ngModel)]="data.organizationName" required pattern=".*\\S.*" maxlength="200">
- <label for="contact-email">Email liên hệ</label><input etpField id="contact-email" name="contactEmail" type="email" [(ngModel)]="data.contactEmail" required email maxlength="320">
+ <label for="contact-email">Email liên hệ</label><input etpField id="contact-email" name="contactEmail" type="email" [(ngModel)]="data.contactEmail" required [email]="true" maxlength="320">
  <label for="address">Địa chỉ</label><textarea etpField id="address" name="address" [(ngModel)]="data.address" required maxlength="1000"></textarea>
  <label for="description">Giới thiệu tổ chức</label><textarea etpField id="description" name="description" [(ngModel)]="data.description" maxlength="2000"></textarea>
  @if(!readOnly()) {<label for="verification-file">Tài liệu xác minh</label><input id="verification-file" type="file" accept="application/pdf,image/png,image/jpeg" (change)="upload($event)"><p class="small">PDF, PNG hoặc JPEG, tối đa 5 MB. Chỉ bạn và quản trị viên xét duyệt được tải tài liệu.</p>

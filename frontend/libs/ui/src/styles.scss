@@ -1,8 +1,15 @@
+@use 'sass:meta';
 @use 'foundation';
 @use 'shell';
 @use 'customer';
-@use 'operations';
-@use 'controls';
-@use 'experience';
 
-@use 'portal-forms';
+// The shared test entry point exercises both layers in production cascade order.
+$workspace: 'all' !default;
+@if $workspace != 'customer' {
+  @include meta.load-css('operations');
+}
+@include meta.load-css('controls');
+@if $workspace != 'operations' {
+  @include meta.load-css('experience');
+}
+@include meta.load-css('portal-forms');

@@ -3,9 +3,20 @@ import { TestBed } from '@angular/core/testing';
 import { FormsModule, NgForm } from '@angular/forms';
 import { FORM_FEEDBACK } from './form-feedback.directive';
 import { parseVnd } from './vnd-input.directive';
-@Component({imports:[FormsModule,...FORM_FEEDBACK],template:`<form #form="ngForm" etpForm><label for="money">Giá vé (VNĐ)</label><input id="money" etpField etpVnd name="price" [(ngModel)]="price" min="0" [max]="max" required><label for="optional">Mô tả</label><input id="optional" etpField [etpRequiredForReview]="true" name="description" ngModel></form>`})
-class Host {price:number|null=1500000;max=2000000;@ViewChild('form') form!:NgForm;}
+@Component({imports:[FormsModule,...FORM_FEEDBACK],template:`<form #form="ngForm" etpForm><label for="money">Giá vé (VNĐ)</label><input id="money" etpField etpVnd name="price" [(ngModel)]="price" [min]="min" [max]="max" required><label for="optional">Mô tả</label><input id="optional" etpField [etpRequiredForReview]="true" name="description" ngModel></form>`})
+class Host {price:number|null=1500000;min=0;max=2000000;@ViewChild('form') form!:NgForm;}
 describe('VND money input and required markers',()=>{
+ it('validates a positive minimum in Angular without numeric bounds on the text input', async () => {
+   const fixture = TestBed.createComponent(Host);
+   fixture.componentInstance.min = 1;
+   fixture.componentInstance.price = 0;
+   fixture.detectChanges();
+   await fixture.whenStable();
+   const field = fixture.nativeElement.querySelector('#money') as HTMLInputElement;
+   expect(field.matches('[min], [max]')).toBeFalse();
+   expect(fixture.componentInstance.form.controls['price'].hasError('min')).toBeTrue();
+   fixture.destroy();
+ });
  it('accepts dong grouping without rounding decimals or unsafe integers',()=>{
   expect(parseVnd('1.500.000 ₫')).toBe(1500000);expect(parseVnd('1,500,000 VND')).toBe(1500000);expect(parseVnd('0')).toBe(0);expect(parseVnd('')).toBeNull();
   for(const v of ['1.5','1,5','-500','1e5','9007199254740992','abc'])expect(Number.isNaN(parseVnd(v)!)).toBeTrue();

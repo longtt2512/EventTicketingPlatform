@@ -1,17 +1,19 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, NavigationSkipped, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthApiService } from '@event-ticketing/api-client';
 import { SessionStore } from '@event-ticketing/session';
-import { filter, finalize } from 'rxjs';
+import { filter, finalize, fromEvent } from 'rxjs';
+import { trapDialogTab } from './confirm-dialog.component';
 import { PendingEdits } from './unsaved-changes';
 import { WORKSPACE, WORKSPACE_NAMES } from './workspace';
 import { IconComponent } from './icon.component';
 
 @Component({
     selector: 'etp-app-shell',
-    imports: [FormsModule, RouterLink, RouterLinkActive, RouterOutlet, IconComponent],
+    imports: [FormsModule, NgTemplateOutlet, RouterLink, RouterLinkActive, RouterOutlet, IconComponent],
     changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './app-shell.component.html'
 })
 export class AppShellComponent {
@@ -25,7 +27,11 @@ export class AppShellComponent {
   readonly path = signal(this.router.url.split('?')[0]);
   readonly loggingOut = signal(false);
   readonly logoutError = signal('');
-  readonly menuOpen = signal(false);
+  private readonly phone = window.matchMedia('(max-width: 767px)');
+  readonly mobile = signal(this.phone.matches);
+  readonly drawer = viewChild<ElementRef<HTMLDialogElement>>('drawer');
+  readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
+  readonly trapTab = trapDialogTab;
   search = '';
   readonly authPage = computed(() => /^\/(?:auth\/)?(login|register|forgot-password|reset-password|verify-email)(?:$|\/)/.test(this.path()));
   readonly accountPage = computed(() => this.workspace === 'customer' && (this.path().startsWith('/account/') || this.path() === '/profile' || this.path() === '/apply'));
@@ -76,8 +82,13 @@ export class AppShellComponent {
   ]);
 
   constructor() {
-    this.router.events.pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
-      this.path.set(this.router.url.split('?')[0]); this.menuOpen.set(false);
+    fromEvent<MediaQueryListEvent>(this.phone, 'change').pipe(takeUntilDestroyed()).subscribe(event => {
+      this.drawer()?.nativeElement.close();
+      this.mobile.set(event.matches);
+    });
+    this.router.events.pipe(filter(e => e instanceof NavigationEnd || e instanceof NavigationSkipped), takeUntilDestroyed()).subscribe(() => {
+      this.path.set(this.router.url.split('?')[0]);
+      this.drawer()?.nativeElement.close();
     });
   }
   findEvents(): void {

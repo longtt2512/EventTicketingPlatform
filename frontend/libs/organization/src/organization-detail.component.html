@@ -5,7 +5,7 @@
 @if(organization();as o){<etp-organization-workspace [organization]="o" [active]="tab()" [inline]="true" (sectionChange)="select($event)"/>
 <div [hidden]="tab()!=='general'"><section class="panel"><h2>Thông tin tổ chức</h2><form etpForm #form="ngForm" (ngSubmit)="save()"><fieldset [disabled]="busy()||o.status!=='ACTIVE'||!canManage()||admin()" style="border:0;padding:0;min-width:0">
 <label for="organization-name">Tên tổ chức</label><input etpField id="organization-name" name="name" [(ngModel)]="data.name" required maxlength="200">
-<label for="organization-email">Email liên hệ</label><input etpField id="organization-email" type="email" name="contactEmail" [(ngModel)]="data.contactEmail" required email maxlength="320">
+<label for="organization-email">Email liên hệ</label><input etpField id="organization-email" type="email" name="contactEmail" [(ngModel)]="data.contactEmail" required [email]="true" maxlength="320">
 <label for="organization-address">Địa chỉ tổ chức</label><textarea etpField id="organization-address" name="address" [(ngModel)]="data.address" required maxlength="1000"></textarea>
 <label for="organization-description">Giới thiệu</label><textarea etpField id="organization-description" name="description" [(ngModel)]="data.description" maxlength="2000"></textarea></fieldset>
 @if(canManage()&&!admin()&&o.status==='ACTIVE'){<button [disabled]="busy()">Lưu thông tin tổ chức</button>}</form></section>

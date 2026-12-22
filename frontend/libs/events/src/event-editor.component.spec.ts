@@ -14,6 +14,24 @@ describe('Authoring recovery and feedback',()=>{
   expect(c.missing().some(i=>i.field==='event-terms'&&i.step===2)).toBeTrue();expect(f.nativeElement.querySelector('label[for="event-terms"] .required-marker')).not.toBeNull();
   c.save();expect(api.update).toHaveBeenCalled();expect(c.message()).toBe('Đã lưu bản nháp.');c.action('submit');expect(api.command).not.toHaveBeenCalled();expect(c.message()).toBe('');expect(c.error()).toContain('Bổ sung');f.destroy();tick();
  }));
+ it('rejects fractional capacity without using a pattern attribute on a number input', fakeAsync(() => {
+   const fixture = TestBed.createComponent(EventEditorComponent);
+   fixture.detectChanges();
+   tick();
+   const capacity = fixture.nativeElement.querySelector('#event-capacity') as HTMLInputElement;
+   expect(capacity.hasAttribute('pattern')).toBeFalse();
+   capacity.value = '1.5';
+   capacity.dispatchEvent(new Event('input'));
+   fixture.componentInstance.save();
+   expect(api.update).not.toHaveBeenCalled();
+   api.update.and.returnValue(of({ ...draft, capacity: 15, version: 1 }));
+   capacity.value = '15';
+   capacity.dispatchEvent(new Event('input'));
+   fixture.componentInstance.save();
+   expect(api.update).toHaveBeenCalledTimes(1);
+   fixture.destroy();
+   tick();
+ }));
  it('replaces a saved message with the next failure, preserving entered content',fakeAsync(()=>{
   const f=TestBed.createComponent(EventEditorComponent);f.detectChanges();tick();f.detectChanges();const c=f.componentInstance;
   c.message.set('Đã lưu bản nháp.');c.input.description='Work to preserve';api.update.and.returnValue(throwError(()=>new HttpErrorResponse({status:422,error:{code:'EVENT_VALIDATION',detail:'Không lưu được. Thử lại.'}})));c.save();f.detectChanges();expect(c.message()).toBe('');expect(c.error()).toContain('Không lưu được');expect(c.input.description).toBe('Work to preserve');expect(f.nativeElement.querySelector('.notice.success')).toBeNull();f.destroy();tick();
