@@ -1,0 +1,63 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam dpi 192
+skinparam ArrowColor #1F4E79
+skinparam LineColor #1F4E79
+skinparam ParticipantBackgroundColor #D9EAF7
+skinparam ParticipantBorderColor #1F4E79
+skinparam ActorBorderColor #1F4E79
+skinparam DatabaseBackgroundColor #EEF5FB
+skinparam RectangleBackgroundColor #EEF5FB
+skinparam RectangleBorderColor #1F4E79
+skinparam ComponentBackgroundColor #D9EAF7
+skinparam ComponentBorderColor #1F4E79
+skinparam NoteBackgroundColor #F4F4F4
+skinparam NoteBorderColor #708090
+skinparam maxMessageSize 310
+hide footbox
+skinparam sequenceGroupBackgroundColor #F4F9FD
+skinparam sequenceGroupHeaderFontColor #153852
+skinparam sequenceGroupFontColor #153852
+skinparam sequenceGroupBorderColor #6987A1
+skinparam sequenceLifeLineBorderColor #738DA2
+skinparam sequenceArrowFontColor #19334C
+skinparam sequenceMessageAlign center
+autonumber "<b>00</b>"
+participant "Nguồn kết quả" as W
+participant "ReceiptService" as R
+database "DB Payment" as B
+alt Worker hoặc truy vấn nhà cung cấp
+  W -> R : MockProvider.deliver gọi\nreceive(body, chữ ký)
+else Webhook thử nghiệm
+  W -> R : POST /webhooks/payments/local-mock\nqua controller
+end
+group Giao dịch tiếp nhận tại Payment
+  R -> R : Kiểm tra HMAC, dữ liệu,\nnhà cung cấp, merchant\nvà độ lệch thời gian
+  alt Chữ ký hoặc thông tin không hợp lệ
+    R --> W : Từ chối biên nhận
+  else Biên nhận hợp lệ
+    R -> B : Khóa theo nhà cung cấp, merchant và reference\nTra deliveryId
+    alt Đã nhận deliveryId này
+      R -> R : Cùng nội dung thì bỏ qua,\nkhác nội dung thì báo lỗi
+    else Lượt giao mới
+      R -> B : Lưu biên nhận, tra lần thử,\nkhóa sổ, đối chiếu reference
+      alt Đã SUCCESS hoặc REFUNDED
+        R -> B : Ghi nhận lần gửi lại
+      else Giao dịch mới hoặc được cập nhật
+        R -> B : Ghi giao dịch tài chính
+        alt Ánh xạ được và có kết quả mới
+          R -> B : Cập nhật lần thử, audit,\nsổ tiền và outbox
+        else Thu thành công chưa ánh xạ
+          R -> B : Mở UNMATCHED_TRANSACTION\nvà cập nhật sổ tiền
+        else FAILED chưa ánh xạ hoặc lần thử đã kết thúc
+          R -> R : Kết thúc, không phát kết quả mới
+        end
+      end
+    end
+  end
+end
+@enduml

@@ -49,7 +49,7 @@ activityDiagram {
 |ORG|
 start
 :Organizer soạn\nsự kiện và hạng vé; <<#8050CD>>
-:Admin phê duyệt;\nOrganizer công bố; <<#8050CD>>
+:Admin phê duyệt,\nOrganizer công bố; <<#8050CD>>
 |CUSTOMER|
 :Chọn vé\nvà đặt chỗ; <<#397BC5>>
 |SYS|
@@ -59,9 +59,13 @@ start
 :Nhận vé\nvà đến sự kiện; <<#397BC5>>
 |STAFF|
 :Staff kiểm tra vé\nvà xác nhận vào cửa; <<#548946>>
-|SYS|
-:Finance tổng hợp\nkết quả đối soát; <<#258778>>
 |ORG|
-:Admin ghi nhận\nkết quả đối soát; <<#8050CD>>
+:Organizer yêu cầu\nđối soát sau khi\nsự kiện kết thúc; <<#8050CD>>
+|SYS|
+:Finance đối chiếu\nvà tạo đợt PENDING; <<#258778>>
+|ORG|
+:Admin bắt đầu xử lý\nvà nộp bằng chứng; <<#8050CD>>
+|SYS|
+:Finance xác minh\nvà ghi SETTLED; <<#258778>>
 stop
 @enduml

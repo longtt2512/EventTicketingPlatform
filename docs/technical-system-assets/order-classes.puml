@@ -1,0 +1,70 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 17
+skinparam dpi 192
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #4B7391
+skinparam ArrowThickness 1.6
+skinparam ClassBackgroundColor #F6FAFD
+skinparam ClassHeaderBackgroundColor #D9EAF7
+skinparam ClassBorderColor #5797BD
+skinparam ClassFontColor #163B57
+skinparam ClassFontStyle bold
+skinparam ClassFontSize 19
+skinparam ClassAttributeFontColor #19334C
+skinparam nodesep 27
+skinparam ranksep 49
+hide empty members
+class OrderController {
+  - orders : OrderService
+  + quote(id) : Quote
+  + reserve(jwt, key, input) : Order
+  + command(id, action, jwt, key) : Order
+}
+class OrderService #FFFAEB;line:CAA14C {
+  - orders : OrderRepository
+  - inventory : InventoryService
+  - facts : OrderFacts
+  + reserve(actor, key, input) : Order
+  + apply(messageId, p) : void
+  + expire(id) : void
+  - expireLocked(id) : void
+}
+class OrderExpiry {
+  - orders : OrderService
+  + run() : void
+}
+class OrderPaymentListener {
+  - orders : OrderService
+  + receive(record, ack) : void
+}
+class OrderRepository {
+  + get(id) : Order
+  + lock(id) : Order
+  + items(id) : List<Item>
+}
+class InventoryService #EFF9F5;line:51AA98 {
+  + reserve(eventId, allocationId,\n    quantities, expiresAt) : void
+  + close(eventId, allocationId,\n    target) : void
+  + releaseAll(eventId) : void
+}
+class OrderFacts {
+  + audit(id, actor, action) : void
+  + emit(orderId, type,\n    payload) : void
+}
+class EventRepository {
+  + get(id) : EventView
+  + lock(id) : EventView
+}
+OrderController -down-> OrderService
+OrderExpiry -down-> OrderService
+OrderPaymentListener -down-> OrderService
+OrderService -down-> OrderRepository
+OrderService -down-> InventoryService
+OrderService -down-> OrderFacts
+OrderService -down-> EventRepository
+OrderRepository -down-> EventRepository
+InventoryService -down-> EventRepository
+@enduml

@@ -1,0 +1,52 @@
+@startuml
+left to right direction
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam defaultTextAlignment center
+skinparam dpi 192
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam ArrowColor #506E8D
+skinparam ArrowThickness 1.4
+skinparam ActorBorderColor #1F4E79
+skinparam ActorFontColor #1F4E79
+skinparam ActorFontStyle bold
+skinparam UsecaseBackgroundColor #EFF7FC
+skinparam UsecaseBorderColor #5390B9
+skinparam UsecaseFontColor #19334C
+skinparam RectangleBackgroundColor #FAFCFE
+skinparam RectangleBorderColor #9DB7CC
+skinparam RectangleFontColor #1F4E79
+skinparam RectangleFontStyle bold
+skinparam nodesep 15
+skinparam ranksep 94
+actor "Khách truy cập" as Guest
+actor "Người mua" as Buyer
+actor "Nhà tổ chức" as Org
+actor "Quản trị viên" as Admin
+actor "Nhân viên\nsoát vé" as Staff
+rectangle "Hệ thống bán vé sự kiện" {
+ usecase "Tìm kiếm và xem sự kiện" as Search
+ usecase "Đặt vé và xác nhận đơn" as Book
+ usecase "Xem mã QR và tải vé" as Tickets
+ usecase "Soạn, gửi duyệt và\ncông bố sự kiện" as Publish #E5F5EF;line:51AA98
+ usecase "Phân công nhân viên" as Assign #E5F5EF;line:51AA98
+ usecase "Yêu cầu đối soát" as Request #E5F5EF;line:51AA98
+ usecase "Duyệt tổ chức và sự kiện" as Review #FFF6DC;line:D1A240
+ usecase "Xử lý ngoại lệ thanh toán" as Money #FFF6DC;line:D1A240
+ usecase "Xử lý và chốt đối soát" as Settle #FFF6DC;line:D1A240
+ usecase "Quét QR hoặc tra cứu\nvà xác nhận vào cửa" as Scan #F4EDFF;line:987BC7
+}
+Guest -- Search
+Buyer -- Search
+Buyer -- Book
+Buyer -- Tickets
+Org -- Publish
+Org -- Assign
+Org -- Request
+Admin -- Review
+Admin -- Money
+Admin -- Settle
+Staff -- Scan
+@enduml

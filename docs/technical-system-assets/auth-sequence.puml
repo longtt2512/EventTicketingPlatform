@@ -1,10 +1,10 @@
 @startuml
 skinparam backgroundColor white
 skinparam defaultFontName Arial
-skinparam defaultFontSize 17
+skinparam defaultFontSize 18
 skinparam shadowing false
 skinparam roundcorner 6
-skinparam dpi 160
+skinparam dpi 192
 skinparam ArrowColor #1F4E79
 skinparam LineColor #1F4E79
 skinparam ParticipantBackgroundColor #D9EAF7
@@ -20,26 +20,37 @@ skinparam NoteBorderColor #708090
 skinparam maxMessageSize 220
 skinparam sequenceMessageAlign center
 hide footbox
-autonumber
+skinparam sequenceGroupBackgroundColor #F4F9FD
+skinparam sequenceGroupHeaderFontColor #153852
+skinparam sequenceGroupFontColor #153852
+skinparam sequenceGroupBorderColor #6987A1
+skinparam sequenceLifeLineBorderColor #738DA2
+skinparam sequenceArrowFontColor #19334C
+autonumber "<b>00</b>"
 actor "Người dùng" as U
 participant "Identity" as I
-participant "Service nghiệp vụ" as S
+participant "Commerce" as S
 participant "Organization" as O
-U -> I : Đăng nhập
+U -> I : POST /auth/login
 I -> I : Kiểm tra mật khẩu\nvà trạng thái tài khoản
-I -> I : Lưu refresh session
+I -> I : Lưu phiên làm mới
 I --> U : Access token + cookie
-U -> S : API + Bearer token
+U -> S : Yêu cầu của tổ chức\n+ Bearer token
 S -> S : Xác minh chữ ký JWT
-S -> I : Đọc security-state
-I --> S : Tài khoản / phiên hiện hành
+S -> I : security-state với\nsessionId lấy từ sid
+I -> I : Kiểm tra tài khoản\nvà họ token của phiên
 alt Tài khoản và phiên hợp lệ
- S -> O : Kiểm tra quyền tổ chức\n(nếu nghiệp vụ yêu cầu)
- O --> S : Quyền hiện hành
- S -> S : Xử lý theo phạm vi được cấp
- S --> U : Kết quả
-else Bị khóa hoặc thu hồi
- S --> U : Từ chối truy cập
+  I --> S : Vai trò hiện hành
+  S -> O : Kiểm tra quyền\ntrên tổ chức
+  O --> S : Phạm vi được cấp
+  alt Có quyền
+    S --> U : Kết quả nghiệp vụ
+  else Thiếu quyền
+    S --> U : Từ chối truy cập
+  end
+else Bị khóa hoặc phiên hết hiệu lực
+  I --> S : Phiên không hợp lệ
+  S --> U : Từ chối xác thực
 end
 
 @enduml

@@ -1,0 +1,63 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam dpi 192
+skinparam ArrowColor #1F4E79
+skinparam LineColor #1F4E79
+skinparam ParticipantBackgroundColor #D9EAF7
+skinparam ParticipantBorderColor #1F4E79
+skinparam ActorBorderColor #1F4E79
+skinparam DatabaseBackgroundColor #EEF5FB
+skinparam RectangleBackgroundColor #EEF5FB
+skinparam RectangleBorderColor #1F4E79
+skinparam ComponentBackgroundColor #D9EAF7
+skinparam ComponentBorderColor #1F4E79
+skinparam NoteBackgroundColor #F4F4F4
+skinparam NoteBorderColor #708090
+skinparam maxMessageSize 310
+hide footbox
+skinparam sequenceGroupBackgroundColor #F4F9FD
+skinparam sequenceGroupHeaderFontColor #153852
+skinparam sequenceGroupFontColor #153852
+skinparam sequenceGroupBorderColor #6987A1
+skinparam sequenceLifeLineBorderColor #738DA2
+skinparam sequenceArrowFontColor #19334C
+skinparam sequenceMessageAlign center
+autonumber "<b>00</b>"
+participant Commerce as C
+database "DB Commerce" as B
+queue Kafka as K
+participant Payment as P
+C -> B : OrderExpiry tìm tối đa\n100 đơn cần kiểm tra
+C -> C : Gọi expire cho từng đơn
+group Giao dịch Commerce
+  C -> B : Khóa sự kiện rồi đơn,\nđọc lại trạng thái
+  alt Đơn đã đóng hoặc vẫn còn hiệu lực
+    C -> C : Giữ nguyên tồn kho
+  else Đã đến hạn hoặc sự kiện đã hủy
+    opt Có phân bổ ACTIVE
+      C -> B : Khóa, giảm reserved\nGiữ nguyên sold
+      C -> B : Hết hạn → EXPIRED\nHủy → RELEASED
+    end
+    C -> B : Đóng đơn, ghi lịch sử\nvà outbox, rồi commit
+  end
+end
+opt Có sự kiện đóng đơn mới
+  C ->> K : event.order.expired.v1\nhoặc event.order.cancelled.v1
+  K ->> P : Giao sự kiện sau commit
+  P -> P : Ghi inbox, bỏ qua bản trùng
+  alt Có lần thử chờ và phiên chắc chắn chưa dùng
+    P -> P : Đóng phiên và lần thử\nGhi outbox, commit
+    P ->> K : payment.payment.expired.v1
+    K ->> C : Giao kết quả EXPIRED
+    C -> B : Đóng claim còn chờ, cập nhật\npayment_status nếu phù hợp
+  else Lần thử đang chờ, chưa rõ kết quả
+    P -> P : Giữ để đối chiếu
+  else Không có lần thử chờ
+    P -> P : Kết thúc xử lý
+  end
+end
+@enduml

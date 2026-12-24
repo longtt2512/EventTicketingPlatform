@@ -1,10 +1,10 @@
 @startuml
 skinparam backgroundColor white
 skinparam defaultFontName Arial
-skinparam defaultFontSize 17
+skinparam defaultFontSize 18
 skinparam shadowing false
 skinparam roundcorner 6
-skinparam dpi 160
+skinparam dpi 192
 skinparam ArrowColor #1F4E79
 skinparam LineColor #1F4E79
 skinparam ParticipantBackgroundColor #D9EAF7
@@ -17,35 +17,45 @@ skinparam ComponentBackgroundColor #D9EAF7
 skinparam ComponentBorderColor #1F4E79
 skinparam NoteBackgroundColor #F4F4F4
 skinparam NoteBorderColor #708090
-skinparam maxMessageSize 220
-skinparam sequenceMessageAlign center
+skinparam maxMessageSize 310
 hide footbox
-autonumber
-participant Producer as P
-database "DB nguồn" as DB
+skinparam sequenceGroupBackgroundColor #F4F9FD
+skinparam sequenceGroupHeaderFontColor #153852
+skinparam sequenceGroupFontColor #153852
+skinparam sequenceGroupBorderColor #6987A1
+skinparam sequenceLifeLineBorderColor #738DA2
+skinparam sequenceArrowFontColor #19334C
+skinparam sequenceMessageAlign center
+autonumber "<b>00</b>"
+participant Commerce as P
+database "DB ghi" as DB
 queue Kafka as K
-participant Consumer as C
-database "DB nhận" as R
-P -> DB : Transaction nghiệp vụ\n+ bản ghi outbox
+participant Discovery as C
+database "DB đọc" as R
+P -> DB : Ghi nghiệp vụ và outbox\ntrong một giao dịch
 DB --> P : Commit
-P -> K : Publisher gửi eventId ổn định
-K --> P : Broker ack
-P -> DB : Đánh dấu đã gửi
-K -> C : Phân phối thông điệp
-C -> R : Bắt đầu transaction\nINSERT inbox nếu chưa có
-alt Message mới
- C -> R : Cập nhật nghiệp vụ / projection\nkiểm tra entity version
-else Message trùng
- C -> C : Không áp dụng lần nữa
+P -> DB : Tối đa 10 dòng đến hạn\nFOR UPDATE SKIP LOCKED
+DB --> P : Thông điệp đã lưu
+P ->> K : Gửi theo aggregateId,\ngiữ nguyên eventId
+par Theo dõi kết quả gửi
+  alt Broker xác nhận
+    K --> P : ACK gửi thành công
+    P -> DB : Ghi published_at
+  else Gửi lỗi hoặc quá hạn chờ
+    P -> DB : Hẹn lại sau 10 giây
+  end
+else Khi Kafka đã nhận và phân phối bản tin
+  K ->> C : Giao thông điệp
+  group Discovery
+    C -> C : Kiểm tra hợp đồng
+    C -> R : Ghi inbox nếu mới
+    alt Thông điệp mới và phiên bản cao hơn
+      C -> R : Cập nhật phiên bản\nvà dữ liệu công khai
+    else Trùng hoặc phiên bản cũ
+      C -> C : Giữ dữ liệu hiện tại
+    end
+    R --> C : Commit
+  end
+  C --> K : ACK sau commit
 end
-R --> C : Commit
-C --> K : Manual ack
-note over P,K
-Crash sau broker ack có thể phát lại.
-end note
-note over C,R
-Lỗi transaction: không ack.
-Retry có giới hạn rồi DLT.
-end note
-
 @enduml

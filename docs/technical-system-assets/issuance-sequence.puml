@@ -1,10 +1,10 @@
 @startuml
 skinparam backgroundColor white
 skinparam defaultFontName Arial
-skinparam defaultFontSize 17
+skinparam defaultFontSize 18
 skinparam shadowing false
 skinparam roundcorner 6
-skinparam dpi 160
+skinparam dpi 192
 skinparam ArrowColor #1F4E79
 skinparam LineColor #1F4E79
 skinparam ParticipantBackgroundColor #D9EAF7
@@ -17,34 +17,48 @@ skinparam ComponentBackgroundColor #D9EAF7
 skinparam ComponentBorderColor #1F4E79
 skinparam NoteBackgroundColor #F4F4F4
 skinparam NoteBorderColor #708090
-skinparam maxMessageSize 220
-skinparam sequenceMessageAlign center
+skinparam maxMessageSize 310
 hide footbox
-autonumber
+skinparam sequenceGroupBackgroundColor #F4F9FD
+skinparam sequenceGroupHeaderFontColor #153852
+skinparam sequenceGroupFontColor #153852
+skinparam sequenceGroupBorderColor #6987A1
+skinparam sequenceLifeLineBorderColor #738DA2
+skinparam sequenceArrowFontColor #19334C
+skinparam sequenceMessageAlign center
+autonumber "<b>00</b>"
 queue Kafka as K
 participant Admission as A
 participant Commerce as C
 participant Identity as I
-participant Notification as N
-K -> A : order.confirmed
-A -> A : Transaction inbox\n+ issuance obligation
-A --> K : Ack sau commit
-A -> C : Worker đọc lại đơn / sự kiện
-C --> A : Dữ liệu hiện hành
-A -> A : Khóa gate và obligation
-alt Gate OPEN
- A -> I : Đọc liên hệ người mua
- I --> A : Tên / email
- A -> A : Transaction tạo vé còn thiếu\n+ credential + READY + outbox
- A -> K : ticket.issued / order.ready
- K -> N : order.ready
- N -> N : Lưu công việc gửi email
-else Gate FROZEN
- A -> A : CANCELLED, không tạo vé mới
+K ->> A : event.order.confirmed.v1
+group Giao dịch tiếp nhận
+  A -> A : Kiểm tra dữ liệu, ghi inbox\nvà nghĩa vụ mới PENDING
+  A -> A : Commit
 end
-note over A
-Lỗi nguồn: giữ PENDING để thử lại.
-UNIQUE(order, item, ordinal) chống trùng.
-end note
-
+par Listener
+  A --> K : ACK sau commit
+else Worker xử lý nghĩa vụ PENDING
+  group Giao dịch fulfill tại Admission
+    A -> A : Đọc bản chụp của nghĩa vụ
+    A -> C : Đọc lại đơn và các dòng vé
+    C --> A : Đơn đã xác nhận
+    A -> C : Đọc sự kiện
+    C --> A : Trạng thái, tổ chức, cờ hủy
+    A -> A : So khớp dữ liệu, khóa cổng,\nlưu bản chụp, khóa nghĩa vụ
+    alt Cổng FROZEN
+      A -> A : Hủy nghĩa vụ còn chờ và ghi\norder.cancelled nếu vừa hủy
+    else Cổng OPEN và nghĩa vụ còn chờ
+      A -> I : Đọc liên hệ người mua
+      I --> A : Thông tin liên hệ
+      loop Mỗi đơn vị của từng dòng đơn
+        A -> A : Ghi vé duy nhất và outbox\nticket.issued cho vé mới
+      end
+      A -> A : Chuyển READY và ghi\noutbox order.ready
+    end
+  end
+  opt Có bản ghi outbox đã commit
+    A ->> K : Publisher phát từng thông điệp
+  end
+end
 @enduml

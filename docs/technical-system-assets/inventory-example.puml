@@ -25,7 +25,7 @@ skinparam packageStyle rectangle
 skinparam nodesep 35
 skinparam ranksep 45
 start
-:Một hạng vé có Q = 100\nR = đang giữ; S = đã bán; A = còn lại\nBan đầu: R = 10, S = 30, A = 60;
+:Một hạng vé có Q = 100\nR đang giữ · S đã bán · A còn lại\nBan đầu R = 10, S = 30, A = 60;
 :Giữ thêm 2 vé\nR = 12, S = 30, A = 58;
 if (Kết quả của đơn?) then (Xác nhận)
  :Tiêu thụ lượng giữ\nR = 10, S = 32, A = 58;
@@ -34,8 +34,8 @@ else (Hủy hoặc hết hạn)
 endif
 stop
 legend bottom
-A = Q − R − S; R + S ≤ Q.
+A = Q − R − S  và  R + S ≤ Q.
 Khóa theo sự kiện bảo vệ cập nhật đồng thời.
-Đơn, allocation, request và outbox cùng transaction.
+Đơn, phân bổ, yêu cầu và outbox cùng giao dịch.
 endlegend
 @enduml

@@ -1,10 +1,10 @@
 @startuml
 skinparam backgroundColor white
 skinparam defaultFontName Arial
-skinparam defaultFontSize 17
+skinparam defaultFontSize 18
 skinparam shadowing false
 skinparam roundcorner 6
-skinparam dpi 160
+skinparam dpi 192
 skinparam ArrowColor #1F4E79
 skinparam LineColor #1F4E79
 skinparam ParticipantBackgroundColor #D9EAF7
@@ -17,34 +17,48 @@ skinparam ComponentBackgroundColor #D9EAF7
 skinparam ComponentBorderColor #1F4E79
 skinparam NoteBackgroundColor #F4F4F4
 skinparam NoteBorderColor #708090
-skinparam maxMessageSize 220
-skinparam sequenceMessageAlign center
+skinparam maxMessageSize 310
 hide footbox
-autonumber
-actor Customer as U
+skinparam sequenceGroupBackgroundColor #F4F9FD
+skinparam sequenceGroupHeaderFontColor #153852
+skinparam sequenceGroupFontColor #153852
+skinparam sequenceGroupBorderColor #6987A1
+skinparam sequenceLifeLineBorderColor #738DA2
+skinparam sequenceArrowFontColor #19334C
+skinparam sequenceMessageAlign center
+autonumber "<b>00</b>"
+actor Khách as U
 participant Commerce as C
+database "DB Commerce" as B
 participant Finance as F
-database "DB Commerce" as DB
-U -> C : Đọc booking quote
-C --> U : Giá / terms / selectionVersion
-U -> C : Reserve + lựa chọn\n+ Idempotency-Key
-C -> C : Xác minh người mua\nvà fingerprint
-alt Yêu cầu đã xử lý
- C --> U : Đơn cũ / expiresAt cũ
+U -> C : GET /events/{id}/booking
+C --> U : Giá, điều khoản và phiên bản
+U -> C : POST /orders/reservations\n+ Idempotency-Key
+activate C #D9EAF7
+note over C,B : Bắt đầu giao dịch reserve
+C -> C : Kiểm tra khách qua Identity,\ngộp số lượng và băm nội dung
+C -> B : Khóa actor và key, tra yêu cầu
+alt Đã có cùng nội dung
+  C --> U : Đơn cũ và hạn cũ
+else Khóa cũ, nội dung khác
+  C --> U : 409 IDEMPOTENCY_CONFLICT
 else Yêu cầu mới
- group Transaction Commerce
- C -> DB : Khóa sự kiện
- C -> C : Kiểm tra giá, quota\nvà số lượng
- C -> F : Lấy quote phí theo orderId
- F -> F : Lưu quote trong DB Finance
- F --> C : Snapshot + capturedAt
- C -> DB : Giữ vé + tạo đơn / dòng đơn\n+ request + audit + outbox
- end
- C --> U : Đơn PENDING_PAYMENT\nexpiresAt = capturedAt + 600s
+  C -> B : Khóa sự kiện
+  C -> C : So phiên bản, điều khoản,\nhạn mức và tồn kho
+  C -> F : Báo phí theo mã đơn và dòng vé
+  activate F #FFE3A0
+  F -> F : Commit báo phí\ntrong giao dịch riêng
+  F --> C : Bản chụp phí và capturedAt
+  deactivate F
+  C -> C : So tổng tiền, kiểm tra hạn\nvà gọi Organization
+  C -> B : Giữ vé, ghi đơn và dòng vé,\nphí, yêu cầu, audit, outbox
+  alt Ghi thành công
+    C -> B : Commit
+    C --> U : Đơn PENDING_PAYMENT
+  else Lỗi ghi sau báo phí
+    C -> B : Rollback tại Commerce
+    C --> U : Trả lỗi tạo đơn
+  end
 end
-note over C,DB
-Lỗi kiểm tra hoặc ghi dữ liệu:
-rollback transaction Commerce.
-end note
-
+deactivate C
 @enduml

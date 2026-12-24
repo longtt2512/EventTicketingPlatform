@@ -1,10 +1,10 @@
 @startuml
 skinparam backgroundColor white
 skinparam defaultFontName Arial
-skinparam defaultFontSize 17
+skinparam defaultFontSize 18
 skinparam shadowing false
 skinparam roundcorner 6
-skinparam dpi 160
+skinparam dpi 192
 skinparam ArrowColor #1F4E79
 skinparam LineColor #1F4E79
 skinparam ParticipantBackgroundColor #D9EAF7
@@ -17,32 +17,49 @@ skinparam ComponentBackgroundColor #D9EAF7
 skinparam ComponentBorderColor #1F4E79
 skinparam NoteBackgroundColor #F4F4F4
 skinparam NoteBorderColor #708090
-skinparam maxMessageSize 220
-skinparam sequenceMessageAlign center
+skinparam maxMessageSize 310
 hide footbox
-autonumber
+skinparam sequenceGroupBackgroundColor #F4F9FD
+skinparam sequenceGroupHeaderFontColor #153852
+skinparam sequenceGroupFontColor #153852
+skinparam sequenceGroupBorderColor #6987A1
+skinparam sequenceLifeLineBorderColor #738DA2
+skinparam sequenceArrowFontColor #19334C
+skinparam sequenceMessageAlign center
+autonumber "<b>00</b>"
 queue Kafka as K
 participant Commerce as C
-database "DB Commerce" as DB
-K -> C : payment.succeeded
- group Transaction Commerce
- C -> DB : Khóa sự kiện rồi đơn\nGhi inbox nếu chưa tồn tại
- alt Message mới, claim hợp lệ
-  C -> C : Kiểm tra amount / currency\nhạn giữ và trạng thái
-  alt Đủ điều kiện
-   C -> DB : Consume allocation\nCONFIRMED + outbox
-  else Muộn / sai / thu thêm
-   C -> DB : Lưu kết quả ngoại lệ\nKhông lấy lại tồn kho
+database "DB Commerce" as B
+participant Payment as P
+K ->> C : payment.payment.succeeded.v1
+C -> C : Kiểm tra phiên bản hợp đồng
+group OrderService.apply trong giao dịch Commerce
+  C -> B : Khóa sự kiện rồi đơn\nGhi inbox theo eventId
+  alt Thông điệp trùng
+    C -> C : Giữ kết quả cũ
+  else Thiếu claim khớp với đơn
+    C -> B : Rollback
+    note over C,B : Listener chưa ACK
+  else Thông điệp mới, claim hợp lệ
+    C -> C : Xử lý hết hạn nếu cần,\ntra kết quả theo paymentId
+    opt Chưa xử lý khoản thu này
+      C -> C : Đối chiếu tiền, đơn và hạn\nGhi claim SUCCESS
+      alt APPLIED
+        C -> B : CONSUMED, CONFIRMED,\naudit và outbox order.confirmed
+      else Khoản thu có ngoại lệ
+        C -> B : payment_status = EXCEPTION\nGhi lý do vào audit
+      end
+      C -> B : Lưu kết quả theo paymentId\nvà outbox order.payment-result
+    end
   end
- else Message đã xử lý
-  C -> C : Giữ kết quả cũ
- end
- end
-C --> K : Ack sau commit
-C -> K : Outbox: payment-result\nvà order.confirmed nếu có
-note over K,C
-Payment nhận payment-result.
-Admission nhận order.confirmed.
-end note
-
+end
+opt Giao dịch đã commit
+  par Luồng listener
+    C --> K : ACK thông điệp đầu vào
+  else Publisher có bản ghi kết quả mới
+    C ->> K : event.order.payment-result.v1
+    K ->> P : Chuyển kết quả áp dụng
+    P -> P : Lưu kết quả,\nmở hồ sơ nếu lỗi
+  end
+end
 @enduml

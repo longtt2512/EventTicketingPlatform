@@ -1,0 +1,63 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam dpi 192
+skinparam ArrowColor #1F4E79
+skinparam LineColor #1F4E79
+skinparam ParticipantBackgroundColor #D9EAF7
+skinparam ParticipantBorderColor #1F4E79
+skinparam ActorBorderColor #1F4E79
+skinparam DatabaseBackgroundColor #EEF5FB
+skinparam RectangleBackgroundColor #EEF5FB
+skinparam RectangleBorderColor #1F4E79
+skinparam ComponentBackgroundColor #D9EAF7
+skinparam ComponentBorderColor #1F4E79
+skinparam NoteBackgroundColor #F4F4F4
+skinparam NoteBorderColor #708090
+skinparam maxMessageSize 274
+hide footbox
+skinparam sequenceGroupBackgroundColor #F4F9FD
+skinparam sequenceGroupHeaderFontColor #153852
+skinparam sequenceGroupFontColor #153852
+skinparam sequenceGroupBorderColor #6987A1
+skinparam sequenceLifeLineBorderColor #738DA2
+skinparam sequenceArrowFontColor #19334C
+skinparam sequenceMessageAlign center
+autonumber "<b>00</b>"
+actor Admin as A
+participant Finance as F
+participant Payment as P
+participant Organization as O
+A -> F : POST /settle + If-Match\nvà bằng chứng
+group Finance.prepare cho quyết định mới
+  F -> F : Khóa, so phiên bản và\nkiểm tra PROCESSING
+  F -> F : So lại tiền, đích và giờ
+  F -> F : Lưu PAID / NO_TRANSFER\nvà commit quyết định
+end
+group Finance.complete · mỗi dịch vụ có giao dịch riêng
+  F -> F : Khóa lại, đọc quyết định
+  F -> P : Xác nhận dấu vết sổ tiền\nvà bằng chứng
+  P -> P : Khóa sổ chung và sổ sự kiện,\ntra theo settlementId
+  alt Xác minh thành công
+    opt Cấp mới khi sổ tiền khớp và hết ngoại lệ
+      P -> O : Xác minh payoutId\nvà destinationVersion
+      O -> O : Kiểm tra quyền\nvà đích nhận
+      O --> P : Xác nhận đích
+      P -> P : Lưu xác nhận, commit
+    end
+    P --> F : Xác nhận mới hoặc\nđã lưu khớp yêu cầu
+    F -> F : Lưu SETTLED, bằng chứng,\naudit và outbox, commit
+    F --> A : 200 SETTLED
+  else ApiException khi xác minh
+    P --> F : Từ chối hoặc lỗi liên lạc
+    F -> F : Rollback complete
+    F --> A : 202 kèm pendingReason
+  end
+end
+opt Còn quyết định chờ hoàn tất
+  F -> F : Worker thử lại complete\nvới quyết định đã lưu
+end
+@enduml

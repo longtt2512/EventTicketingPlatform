@@ -1,10 +1,10 @@
 @startuml
 skinparam backgroundColor white
 skinparam defaultFontName Arial
-skinparam defaultFontSize 17
+skinparam defaultFontSize 18
 skinparam shadowing false
 skinparam roundcorner 6
-skinparam dpi 160
+skinparam dpi 192
 skinparam ArrowColor #1F4E79
 skinparam LineColor #1F4E79
 skinparam ParticipantBackgroundColor #D9EAF7
@@ -17,29 +17,42 @@ skinparam ComponentBackgroundColor #D9EAF7
 skinparam ComponentBorderColor #1F4E79
 skinparam NoteBackgroundColor #F4F4F4
 skinparam NoteBorderColor #708090
-skinparam maxMessageSize 220
-skinparam sequenceMessageAlign center
+skinparam maxMessageSize 310
 hide footbox
-autonumber
+skinparam sequenceGroupBackgroundColor #F4F9FD
+skinparam sequenceGroupHeaderFontColor #153852
+skinparam sequenceGroupFontColor #153852
+skinparam sequenceGroupBorderColor #6987A1
+skinparam sequenceLifeLineBorderColor #738DA2
+skinparam sequenceArrowFontColor #19334C
+skinparam sequenceMessageAlign center
+autonumber "<b>00</b>"
 actor Organizer as O
-participant Commerce as C
 actor Admin as A
+participant Commerce as C
+queue Kafka as K
 participant Discovery as D
-O -> C : Lưu bản nháp
-O -> C : Submit + version
-C -> C : Kiểm tra quyền và nội dung\nGhi trạng thái PENDING_REVIEW
-C --> O : Chờ duyệt
-A -> C : Approve / Reject + reason
-C -> C : Transaction trạng thái\nvà lịch sử
-C --> A : Quyết định
-alt APPROVED
- O -> C : Publish + version
- C -> C : Transaction PUBLISHED\n+ version + outbox
- C --> O : Đã công bố
- C ->> D : event.published qua Kafka
- D -> D : Transaction inbox\n+ projection công khai
-else REJECTED
- O -> C : Chỉnh sửa và gửi lại
+O -> C : Lưu bản nháp và hạng vé
+O -> C : submit + If-Match
+C -> C : Kiểm tra quyền,\nphiên bản và nội dung
+C --> O : PENDING_REVIEW
+A -> C : approve hoặc reject\n+ If-Match
+C -> C : Khóa sự kiện, kiểm tra\nphiên bản và trạng thái
+alt Từ chối, bắt buộc có lý do
+  C -> C : Commit REJECTED,\nlịch sử và outbox
+  C --> A : REJECTED
+  O -> C : Sửa và gửi duyệt lại
+else Phê duyệt
+  C -> C : Commit APPROVED,\nlịch sử và outbox
+  C --> A : APPROVED
+  O -> C : publish + If-Match mới
+  C -> C : Kiểm tra và commit\nPUBLISHED, publishedAt\nvà outbox
+  par Phản hồi sau commit
+    C --> O : PUBLISHED
+  else Phát bất đồng bộ
+    C ->> K : event.event.published.v1
+    K ->> D : Giao thông điệp
+    D -> D : Ghi inbox, áp dụng\nbản mới hơn
+  end
 end
-
 @enduml

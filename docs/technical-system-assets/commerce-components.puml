@@ -38,7 +38,7 @@ package "Event Commerce" as COM {
 together {
 component "<img:icons/controller.png{scale=.48}>\n<b>OrderController</b>\nTiếp nhận HTTP" as API #EFF7FC;line:539AC2
 component "<img:icons/order-service.png{scale=.48}>\n<b>OrderService</b>\nĐiều phối đặt vé" as S #FFF9E8;line:CAA14C
-component "<img:icons/identity.png{scale=.48}>\n<b>REST clients</b>\nIdentityClient\nCommissionClient" as CL #F6F1FC;line:987BC7
+component "<img:icons/identity.png{scale=.48}>\n<b>REST clients</b>\nIdentityClient\nOrganizationScopeClient\nCommissionClient" as CL #F6F1FC;line:987BC7
 }
 together {
 component "<img:icons/inventory.png{scale=.48}>\n<b>InventoryService</b>\nGiữ và đóng allocation" as INV #EFF9F5;line:51AA98
@@ -55,7 +55,7 @@ S -down-> FACT
 INV -down-> DB
 REP -down-> DB
 FACT -down-> DB
-DB -right-> PUB
+DB <-right- PUB
 INV -[hidden]right-> REP
 REP -[hidden]right-> FACT
 CL -[hidden]down-> FACT
@@ -65,6 +65,6 @@ component "<img:icons/kafka.png{scale=.48}>\n<b>Kafka</b>\nSự kiện đã comm
 PUB .[#C58C2F]down.> K
 legend bottom
 Dữ liệu đơn, tồn kho, audit và outbox cùng transaction Commerce.
-REST clients gọi Identity và Finance; mỗi dịch vụ giữ transaction riêng.
+REST clients gọi Identity, Organization và Finance qua HTTP.
 endlegend
 @enduml

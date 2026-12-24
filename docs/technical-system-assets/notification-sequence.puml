@@ -1,0 +1,61 @@
+@startuml
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam dpi 192
+skinparam ArrowColor #1F4E79
+skinparam LineColor #1F4E79
+skinparam ParticipantBackgroundColor #D9EAF7
+skinparam ParticipantBorderColor #1F4E79
+skinparam ActorBorderColor #1F4E79
+skinparam DatabaseBackgroundColor #EEF5FB
+skinparam RectangleBackgroundColor #EEF5FB
+skinparam RectangleBorderColor #1F4E79
+skinparam ComponentBackgroundColor #D9EAF7
+skinparam ComponentBorderColor #1F4E79
+skinparam NoteBackgroundColor #F4F4F4
+skinparam NoteBorderColor #708090
+skinparam maxMessageSize 310
+hide footbox
+skinparam sequenceGroupBackgroundColor #F4F9FD
+skinparam sequenceGroupHeaderFontColor #153852
+skinparam sequenceGroupFontColor #153852
+skinparam sequenceGroupBorderColor #6987A1
+skinparam sequenceLifeLineBorderColor #738DA2
+skinparam sequenceArrowFontColor #19334C
+skinparam sequenceMessageAlign center
+autonumber "<b>00</b>"
+queue Kafka as K
+participant Notification as N
+participant Identity as I
+participant Admission as A
+participant "SMTP" as M
+K ->> N : ticket.order.ready.v1\nhoặc ticket.order.cancelled.v1
+N -> N : Ghi inbox và công việc gửi thư\ntrong một giao dịch
+par Listener
+  N --> K : ACK sau commit
+else Worker lấy công việc đã commit
+  N -> N : Khóa công việc đến lượt
+  N -> I : Đọc liên hệ
+  I --> N : Địa chỉ và ngôn ngữ
+  alt Thư READY
+    N -> A : Kiểm tra trạng thái hiện tại
+    A --> N : Tên sự kiện, trạng thái vé
+    alt Đơn READY, cổng mở, sự kiện chưa kết thúc và còn vé ISSUED
+      N -> M : Gửi thư kèm liên kết đến đơn
+      N -> N : Gửi xong, ghi delivered_at
+    else Điều kiện đã thay đổi
+      N -> N : Bỏ qua, ghi skipped_at
+    end
+  else Thư CANCELLED
+    opt Thiếu tên sự kiện trên dữ liệu cũ
+      N -> A : Tra lại tên sự kiện của đơn
+      A --> N : Tên đã lưu
+    end
+    N -> M : Gửi thông báo hủy
+    N -> N : Gửi xong, ghi delivered_at
+  end
+end
+@enduml

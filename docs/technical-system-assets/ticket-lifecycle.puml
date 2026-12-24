@@ -8,7 +8,7 @@ state "<b>01  PHÁT HÀNH THEO ĐƠN</b>" as OB #F5F8FC {
   state "<b>CANCELLED</b>\nDừng phát hành" as C #F6ABAA
   [*] -down-> P
   P -down-> R : Tạo đủ vé
-  P -down-> C : Gate FROZEN
+  P -down-> C : Cổng FROZEN
 }
 state "<b>02  TRẠNG THÁI TỪNG VÉ</b>" as TK #F0F9F7 {
   state "<b>ISSUED</b>\nVé chưa dùng" as I #9FE1EA
@@ -21,7 +21,7 @@ state "<b>02  TRẠNG THÁI TỪNG VÉ</b>" as TK #F0F9F7 {
 OB -[hidden]right-> TK
 legend bottom
 Mỗi vé được tạo ở ISSUED trước khi nghĩa vụ phát hành thành READY.
-Nguồn lỗi: giữ PENDING để thử lại. Mỗi vé chỉ có một admission thành công.
+Khi lỗi, hệ thống giữ PENDING để thử lại. Mỗi vé chỉ được vào cửa một lần.
 Vé CHECKED_IN giữ nguyên lịch sử khi hủy sự kiện.
 endlegend
 @enduml

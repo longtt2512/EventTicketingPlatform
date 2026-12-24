@@ -1,10 +1,10 @@
 @startuml
 skinparam backgroundColor white
 skinparam defaultFontName Arial
-skinparam defaultFontSize 17
+skinparam defaultFontSize 18
 skinparam shadowing false
 skinparam roundcorner 6
-skinparam dpi 160
+skinparam dpi 192
 skinparam ArrowColor #1F4E79
 skinparam LineColor #1F4E79
 skinparam ParticipantBackgroundColor #D9EAF7
@@ -17,33 +17,43 @@ skinparam ComponentBackgroundColor #D9EAF7
 skinparam ComponentBorderColor #1F4E79
 skinparam NoteBackgroundColor #F4F4F4
 skinparam NoteBorderColor #708090
-skinparam maxMessageSize 220
-skinparam sequenceMessageAlign center
+skinparam maxMessageSize 310
 hide footbox
-autonumber
-actor Customer as U
+skinparam sequenceGroupBackgroundColor #F4F9FD
+skinparam sequenceGroupHeaderFontColor #153852
+skinparam sequenceGroupFontColor #153852
+skinparam sequenceGroupBorderColor #6987A1
+skinparam sequenceLifeLineBorderColor #738DA2
+skinparam sequenceArrowFontColor #19334C
+skinparam sequenceMessageAlign center
+autonumber "<b>00</b>"
+participant "Giao diện khách" as UI
 participant Payment as P
 participant Commerce as C
-participant "Provider local" as L
-U -> P : Tạo payment attempt + key
-P -> C : Đọc đơn và xin claim
-C -> C : Lưu claim / attemptId ổn định
-C --> P : Claim + snapshot đơn
-P -> P : Lưu attempt và session
-P --> U : Phiên thanh toán
-U -> P : Chọn QR hoặc thẻ
-P -> P : Chụp cấu hình phương thức
-L -> P : Callback + chữ ký HMAC
-P -> P : Xác minh chữ ký\nmerchant / thời gian
-alt Callback hợp lệ
- P -> P : Transaction receipt\n+ khoản thu + outbox
- P --> L : Đã tiếp nhận
-else Chữ ký hoặc dữ liệu sai
- P --> L : Từ chối
+UI -> P : POST /orders/{id}/payment-attempts\n+ Idempotency-Key
+P -> C : Đọc đơn
+C --> P : Đơn và chủ sở hữu
+P -> C : Xin claim theo khách và key
+C -> C : Khóa sự kiện rồi đơn,\nkiểm tra quyền và hạn
+C --> P : Claim với attemptId ổn định
+P -> P : Ghi lần thử và phiên nếu mới
+P --> UI : Attempt sau commit
+UI -> P : GET /payment-sessions/{id}
+P -> P : Kiểm tra chủ phiên, gọi\nMockProvider.query
+P --> UI : CheckoutSession
+UI -> P : POST /payment-sessions/{id}/method
+P -> P : Xác minh chủ và khóa phiên
+alt Đã chọn phương thức
+  P --> UI : Trả phiên cũ nếu cùng lựa chọn,\ntừ chối nếu đổi phương thức
+else Chọn QR hoặc thẻ lần đầu
+  P -> P : Kiểm tra lần thử, hạn và dữ liệu\nĐọc cấu hình nếu hợp lệ
+  P -> C : Kiểm tra lại đơn
+  C --> P : Trạng thái, activeAttemptId,\npaymentDeadline
+  alt Đúng lần thử và đủ thời gian
+    P -> P : Lưu cấu hình, hạn và lịch trả kết quả
+    P --> UI : CheckoutSession đã cập nhật
+  else Đơn hết điều kiện
+    P --> UI : Từ chối lựa chọn
+  end
 end
-note over P,C
-Claim và attempt có transaction riêng.
-Retry cùng key khôi phục attempt cũ.
-end note
-
 @enduml
