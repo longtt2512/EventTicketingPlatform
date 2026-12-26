@@ -27,7 +27,7 @@ skinparam sequenceLifeLineBorderColor #738DA2
 skinparam sequenceArrowFontColor #19334C
 skinparam sequenceMessageAlign center
 autonumber "<b>00</b>"
-actor Staff as S
+actor "Nhân viên" as S
 participant Admission as A
 participant Identity as I
 participant Organization as O
@@ -39,9 +39,9 @@ A -> O : Kiểm tra quyền trên sự kiện
 O -> C : Đối chiếu sự kiện
 C --> O : Thông tin sự kiện
 O --> A : Quyền hiện hành
-A -> A : Băm nội dung, khóa theo\nnhân viên và mã yêu cầu\nTra admission_requests
+A -> A : Băm nội dung, khóa theo\nnhân viên và khóa yêu cầu\nTra admission_requests
 alt Khóa cũ và cùng nội dung
-  A --> S : Quyết định đã lưu, kể cả từ chối\nreplay = true
+  A --> S : Quyết định đã lưu, kể cả từ chối\nreplayed = true
 else Khóa cũ nhưng nội dung khác
   A --> S : 409 IDEMPOTENCY_CONFLICT
 else Khóa mới
@@ -54,6 +54,6 @@ else Khóa mới
     A -> A : Xác định lý do từ chối
   end
   A -> A : Lưu quyết định và commit
-  A --> S : SUCCESS hoặc lý do từ chối\nreplay = false
+  A --> S : SUCCESS hoặc lý do từ chối\nreplayed = false
 end
 @enduml

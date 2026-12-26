@@ -42,30 +42,39 @@ activityDiagram {
   }
 }
 </style>
-|#F8F4FF|ORG|\n<back:#E9DFF9><b>  Tổ chức sự kiện  </b></back>\n
-|#F1F7FE|CUSTOMER|\n<back:#DCEAFB><b>  Khách hàng  </b></back>\n
-|#F0F8F7|SYS|\n<back:#D9EFE9><b>  Hệ thống  </b></back>\n
-|#F4F9F1|STAFF|\n<back:#E1EEDB><b>  Kiểm soát vé  </b></back>\n
+|ORG|Nhà tổ chức
+|ADMIN|Quản trị viên
+|CUSTOMER|Khách hàng
+|SYS|Hệ thống
+|STAFF|Nhân viên
 |ORG|
 start
-:Organizer soạn\nsự kiện và hạng vé; <<#8050CD>>
-:Admin phê duyệt,\nOrganizer công bố; <<#8050CD>>
-|CUSTOMER|
-:Chọn vé\nvà đặt chỗ; <<#397BC5>>
-|SYS|
-:Xác nhận đơn trả phí\nkhi thanh toán hợp lệ,\nhoặc đơn miễn phí; <<#258778>>
-:Phát hành vé QR; <<#258778>>
-|CUSTOMER|
-:Nhận vé\nvà đến sự kiện; <<#397BC5>>
-|STAFF|
-:Staff kiểm tra vé\nvà xác nhận vào cửa; <<#548946>>
+:Soạn và\ngửi duyệt;
+|ADMIN|
+:Duyệt sự kiện;
 |ORG|
-:Organizer yêu cầu\nđối soát sau khi\nsự kiện kết thúc; <<#8050CD>>
+:Công bố, phân công;
+|CUSTOMER|
+:Đặt vé và\nthanh toán;
 |SYS|
-:Finance đối chiếu\nvà tạo đợt PENDING; <<#258778>>
+:Xác nhận đơn đã trả đủ;
+:Phát vé QR;
+|CUSTOMER|
+:Nhận vé;
+if (Khách đến?) then (Đến)
+  |STAFF|
+  :Quét mã, cho vào cửa;
+else (Vắng mặt)
+endif
+|SYS|
+:Ghi nhận sự kiện đã kết thúc;
 |ORG|
-:Admin bắt đầu xử lý\nvà nộp bằng chứng; <<#8050CD>>
+:Yêu cầu đối soát;
 |SYS|
-:Finance xác minh\nvà ghi SETTLED; <<#258778>>
+:Lập đợt PENDING;
+|ADMIN|
+:Xử lý và nộp chứng từ;
+|SYS|
+:Xác minh, ghi SETTLED;
 stop
 @enduml

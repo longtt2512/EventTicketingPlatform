@@ -3,6 +3,8 @@
 Nền tảng quản lý sự kiện và bán vé với bốn giao diện dành cho khách mua vé,
 ban tổ chức, quản trị viên và nhân viên soát vé.
 
+[Sơ đồ kiến trúc, luồng nghiệp vụ và mô hình dữ liệu (HTML)](docs/technical-system-assets/architecture.html)
+
 ## Chạy trên máy cá nhân
 
 Cài JDK 21, Node.js 20 kèm npm, Python 3, GNU Make và Docker với Compose v2.

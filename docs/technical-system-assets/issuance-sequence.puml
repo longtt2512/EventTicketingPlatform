@@ -33,22 +33,22 @@ participant Commerce as C
 participant Identity as I
 K ->> A : event.order.confirmed.v1
 group Giao dịch tiếp nhận
-  A -> A : Kiểm tra dữ liệu, ghi inbox\nvà nghĩa vụ mới PENDING
+  A -> A : Kiểm tra dữ liệu, ghi inbox\nvà yêu cầu PENDING nếu mới
   A -> A : Commit
 end
 par Listener
   A --> K : ACK sau commit
-else Worker xử lý nghĩa vụ PENDING
+else Worker xử lý yêu cầu PENDING
   group Giao dịch fulfill tại Admission
-    A -> A : Đọc bản chụp của nghĩa vụ
+    A -> A : Đọc bản chụp của yêu cầu phát hành
     A -> C : Đọc lại đơn và các dòng vé
     C --> A : Đơn đã xác nhận
     A -> C : Đọc sự kiện
     C --> A : Trạng thái, tổ chức, cờ hủy
-    A -> A : So khớp dữ liệu, khóa cổng,\nlưu bản chụp, khóa nghĩa vụ
+    A -> A : So khớp dữ liệu, khóa cổng,\nlưu bản chụp, khóa yêu cầu phát hành
     alt Cổng FROZEN
-      A -> A : Hủy nghĩa vụ còn chờ và ghi\norder.cancelled nếu vừa hủy
-    else Cổng OPEN và nghĩa vụ còn chờ
+      A -> A : Hủy yêu cầu phát hành còn chờ và ghi\norder.cancelled nếu vừa hủy
+    else Cổng OPEN và yêu cầu phát hành còn chờ
       A -> I : Đọc liên hệ người mua
       I --> A : Thông tin liên hệ
       loop Mỗi đơn vị của từng dòng đơn

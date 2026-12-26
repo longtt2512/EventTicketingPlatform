@@ -40,7 +40,7 @@ end
 C -> A : freeze(eventId)
 alt Thành công
   A -> A : Cổng FROZEN\nISSUED → VOIDED
-  A -> A : Hủy nghĩa vụ chờ,\noutbox và commit
+  A -> A : Hủy yêu cầu phát hành chờ,\noutbox và commit
   A --> C : Cổng đã đóng
   group Commerce · giao dịch 2
     C -> C : CANCELLED, tắt cờ\nRà soát khoản thu
@@ -54,7 +54,7 @@ alt Thành công
     P -> P : Mở hồ sơ\nkhoản SUCCESS
   end
 else Lỗi đóng cổng hoặc hoàn tất
-  C --> U : Hẹn thử lại, trả 503
+  C --> U : 503 CANCELLATION_PENDING
   loop Yêu cầu còn chờ
     C -> A : freeze cùng eventId
     A --> C : Đã đóng

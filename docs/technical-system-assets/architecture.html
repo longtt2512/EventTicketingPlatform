@@ -1,0 +1,1771 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kiến trúc và luồng nghiệp vụ · Event Ticketing Platform</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif&amp;display=swap">
+  <style>
+    :root {
+      --paper: #f5f5f5;
+      --ink: #2d3142;
+      --muted: #4f5d75;
+      --accent: #bf4520;
+      --link: #2e5aa8;
+      --rule: rgba(45, 49, 66, 0.12);
+      --sans: "Geist", system-ui, sans-serif;
+      --serif: "Instrument Serif", Georgia, serif;
+      --mono: "Geist Mono", ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: var(--sans);
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    main { max-width: 1280px; margin: 0 auto; padding: 36px 0; }
+    header, figcaption { margin: 0 40px; }
+    header {
+      display: flex;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    p, h1, h2, figure { margin: 0; }
+    h2 {
+      margin-top: 4px;
+      font-size: 28px;
+      line-height: 1.25;
+      letter-spacing: -0.025em;
+      font-weight: 600;
+    }
+    a { color: var(--link); text-underline-offset: 3px; }
+    a:hover { color: var(--accent); }
+    a:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+    nav {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0 20px;
+      border-block: 1px solid var(--rule);
+      margin: 24px 40px 0;
+      padding: 4px 0;
+    }
+    nav a, .to-index {
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.5;
+      text-decoration: none;
+    }
+    nav a { padding: 10px 0; }
+    .to-index { padding: 6px 0; }
+    nav a:hover, .to-index:hover { text-decoration: underline; }
+    section {
+      margin-top: 56px;
+      scroll-margin-top: 12px;
+    }
+    section header { border-top: 1px solid var(--rule); padding-top: 24px; }
+    .eyebrow {
+      color: var(--muted);
+      font: 500 11px/1.5 var(--mono);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    h1 {
+      font: 400 40px/1.15 var(--serif);
+      letter-spacing: -0.02em;
+      margin-top: 4px;
+    }
+    .revision { text-align: right; padding-bottom: 4px; }
+    .revision .eyebrow { margin-top: 6px; letter-spacing: 0.05em; }
+    .revision p:first-child { font-size: 14px; font-weight: 500; }
+    code { font: 0.92em var(--mono); }
+
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .diagram-container:focus-visible { outline: 2px solid var(--link); outline-offset: -4px; }
+    .scroll-hint { display: none; }
+    svg { width: 100%; min-width: 1280px; display: block; }
+    svg text { font: 400 12px var(--sans); fill: var(--muted); }
+    .name { font-size: 16px; font-weight: 600; fill: var(--ink); }
+    .role { font-size: 14px; font-weight: 600; fill: var(--ink); }
+    .tech, .edge { font-family: var(--mono); }
+    .edge { font-weight: 500; text-anchor: middle; letter-spacing: 0.06em; }
+    .http { fill: var(--link); }
+    .key { fill: var(--accent); }
+    .band-title {
+      font: 500 12px var(--mono);
+      letter-spacing: 0.12em;
+    }
+    .rule { fill: none; stroke: var(--rule); stroke-width: 1; }
+    .glyph {
+      fill: none;
+      stroke: var(--muted);
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .focus-glyph { stroke: var(--accent); }
+    .legend { font-size: 11px; }
+    figcaption {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      overflow-wrap: anywhere;
+      gap: 40px;
+      padding-top: 16px;
+      border-top: 1px solid var(--rule);
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    figcaption strong { font-weight: 600; color: var(--ink); }
+    @media screen and (max-width: 1279px) {
+      .scroll-hint { display: block; margin: 16px 40px 0; font-size: 13px; color: var(--muted); }
+    }
+    @media screen and (min-width: 600px) and (max-width: 1000px) {
+      nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0 12px; }
+    }
+    @media screen and (max-width: 599px) {
+      main { padding: 24px 0; }
+      header, figcaption, nav, .scroll-hint { margin-inline: 20px; }
+      h2 { font-size: 22px; }
+      section { margin-top: 32px; }
+      section header { align-items: flex-start; gap: 6px; }
+      nav {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 12px;
+        margin-top: 16px;
+      }
+      h1 { font-size: 32px; }
+      .revision { text-align: left; padding: 0; }
+      figcaption { grid-template-columns: 1fr; gap: 12px; }
+    }
+    @page { size: A4 landscape; margin: 10mm; }
+    @media print {
+      main { padding: 0; }
+      nav, .to-index { display: none; }
+      section { margin: 0; break-before: page; break-inside: avoid; }
+      section header { padding: 0; border: none; }
+      h2 { font-size: 22px; }
+      a { color: inherit; text-decoration: none; }
+      header, figcaption { margin-inline: 3.125%; }
+      h1 { font-size: 32px; }
+      .diagram-container { overflow: visible; }
+      svg { min-width: 0; }
+      figcaption { font-size: 12px; line-height: 1.45; padding-top: 8px; }
+      figure { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <main id="tong-quan">
+    <header>
+      <div>
+        <p class="eyebrow">Kiến trúc hệ thống bán vé sự kiện</p>
+        <h1 lang="en">Event Ticketing Platform</h1>
+      </div>
+      <div class="revision">
+        <p>Môi trường phát triển · <code>make dev</code></p>
+        <p class="eyebrow">f40d0b2 + local changes</p>
+      </div>
+    </header>
+    <nav aria-label="Mục lục sơ đồ">
+      <a href="#dang-nhap">Đăng nhập</a>
+      <a href="#su-kien">Duyệt sự kiện</a>
+      <a href="#giu-ve">Giữ vé</a>
+      <a href="#thanh-toan">Thanh toán</a>
+      <a href="#don-hang">Đơn hàng</a>
+      <a href="#phat-ve">Phát vé</a>
+      <a href="#soat-ve">Soát vé</a>
+      <a href="#huy-su-kien">Hủy sự kiện</a>
+      <a href="#doi-soat">Đối soát</a>
+      <a href="#du-lieu">Dữ liệu</a>
+    </nav>
+    <figure>
+      <p class="scroll-hint">Cuộn ngang trong sơ đồ để xem các dịch vụ và hạ tầng.</p>
+      <div class="diagram-container" tabindex="0" role="region" aria-label="Sơ đồ kiến trúc hệ thống">
+        <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img"
+             aria-labelledby="architecture-title architecture-desc">
+          <title id="architecture-title">Kiến trúc Event Ticketing Platform</title>
+          <desc id="architecture-desc">Các ứng dụng Angular gọi dịch vụ nghiệp vụ qua API Gateway, còn Notification nhận sự kiện Kafka và gọi API nội bộ để gửi thư qua MailHog.</desc>
+          <defs>
+            <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+            </marker>
+            <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+            </marker>
+            <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+              <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+            </marker>
+          </defs>
+          <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+          <!-- Browser requests, including the separate PUT to a signed object URL. -->
+          <g fill="none" stroke="#2e5aa8" stroke-width="1.6">
+            <path data-from="angular" data-to="minio" d="M164 96 V72 Q164 64 172 64 H1052 Q1060 64 1060 72 V96"
+                  marker-end="url(#arrow-link)"/>
+            <line data-from="angular" data-to="gateway" x1="164" y1="396" x2="164" y2="476" marker-end="url(#arrow-link)"/>
+            <line data-from="gateway" data-to="services" x1="288" y1="552" x2="360" y2="552" marker-end="url(#arrow-link)"/>
+            <path data-from="notification" data-to="services" d="M1128 436 V468 Q1128 476 1120 476 H792"
+                  marker-end="url(#arrow-link)"/>
+          </g>
+
+          <!-- Persistent state, object storage and both SMTP senders. -->
+          <g fill="none" stroke="#4f5d75" stroke-width="1.6">
+            <path data-from="services" data-to="minio" d="M792 172 H828 Q836 172 836 164 V140 Q836 132 844 132 H880"
+                  marker-end="url(#arrow)"/>
+            <line data-from="services" data-to="postgres" x1="792" y1="248" x2="880" y2="248" marker-end="url(#arrow)"/>
+            <line data-from="notification" data-to="postgres" x1="1156" y1="328" x2="1156" y2="288" marker-end="url(#arrow)"/>
+            <line data-from="services" data-to="mailhog" x1="792" y1="552" x2="880" y2="552" marker-end="url(#arrow)"/>
+            <line data-from="notification" data-to="mailhog" x1="1184" y1="436" x2="1184" y2="516" marker-end="url(#arrow)"/>
+          </g>
+
+          <!-- Publish and consume use separate ports on the service group. -->
+          <g fill="none" stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4">
+            <path data-from="services" data-to="kafka" d="M792 324 H828 Q836 324 836 332 V356 Q836 364 844 364 H880"
+                  marker-end="url(#arrow)"/>
+            <line data-from="kafka" data-to="services" x1="880" y1="400" x2="792" y2="400" marker-end="url(#arrow)"/>
+            <line data-from="kafka" data-to="notification" x1="1024" y1="382" x2="1072" y2="382" marker-end="url(#arrow)"/>
+          </g>
+
+          <g>
+            <rect x="564" y="40" width="96" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="612" y="52">TẢI ẢNH</text>
+            <rect x="172" y="428" width="48" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="196" y="440">HTTP</text>
+            <rect x="300" y="528" width="48" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="324" y="540">REST</text>
+            <rect x="900" y="452" width="112" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="956" y="464">REST NỘI BỘ</text>
+            <rect x="812" y="224" width="48" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="836" y="236">SQL</text>
+            <rect x="808" y="528" width="56" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="836" y="540">SMTP</text>
+          </g>
+
+          <!-- The web apps share the same frontend listener. -->
+          <g id="angular">
+            <rect x="40" y="96" width="248" height="300" rx="8" fill="#f5f5f5"/>
+            <rect x="40" y="96" width="248" height="300" rx="8" fill="rgba(79,93,117,0.10)" stroke="#5a6580"/>
+            <text class="name" x="64" y="130">Ứng dụng Angular</text>
+            <text class="tech" x="64" y="153">localhost:14200</text>
+            <path class="rule" d="M40 176 H288 M64 232 H264 M64 284 H264 M64 336 H264"/>
+            <g class="glyph" transform="translate(64 192)">
+              <path d="M2 5 H22 V9 A3 3 0 0 0 22 15 V19 H2 V15 A3 3 0 0 0 2 9 Z M15 6 V8 M15 11 V13 M15 16 V18"/>
+            </g>
+            <text class="role" x="100" y="209">Khách mua vé</text>
+            <text class="tech" x="264" y="209" text-anchor="end">/</text>
+            <g class="glyph" transform="translate(64 244)">
+              <circle cx="9" cy="8" r="3.5"/>
+              <path d="M2 20 V18 Q2 14 6 14 H12 Q16 14 16 18 V20 M16 5 A3.5 3.5 0 0 1 16 12 M18 14 Q22 15 22 19 V20"/>
+            </g>
+            <text class="role" x="100" y="261">Ban tổ chức</text>
+            <text class="tech" x="264" y="261" text-anchor="end">/org/</text>
+            <g class="glyph" transform="translate(64 296)">
+              <path d="M12 2 L20 5 V11 Q20 18 12 22 Q4 18 4 11 V5 Z M8.5 11.5 L11 14 L16 9"/>
+            </g>
+            <text class="role" x="100" y="313">Quản trị viên</text>
+            <text class="tech" x="264" y="313" text-anchor="end">/admin/</text>
+            <g class="glyph" transform="translate(64 348)">
+              <path d="M3 8 V3 H8 M16 3 H21 V8 M21 16 V21 H16 M8 21 H3 V16 M2 12 H22 M7 8 V10 M11 8 V10 M16 8 V10 M7 14 V16 M11 14 V16 M16 14 V16"/>
+            </g>
+            <text class="role" x="100" y="365">Người soát vé</text>
+            <text class="tech" x="264" y="365" text-anchor="end">/staff/</text>
+          </g>
+
+          <g id="gateway">
+            <rect x="40" y="476" width="248" height="152" rx="8" fill="#f5f5f5"/>
+            <rect x="40" y="476" width="248" height="152" rx="8" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.6"/>
+            <g class="glyph focus-glyph" transform="translate(148 496)">
+              <path d="M2 16 H13 M18 16 H25 M13 16 V7 Q13 4 16 4 H25 M13 16 V25 Q13 28 16 28 H25"/>
+              <circle cx="28" cy="4" r="3"/>
+              <circle cx="28" cy="16" r="3"/>
+              <circle cx="28" cy="28" r="3"/>
+              <path d="M6 12 L10 16 L6 20"/>
+            </g>
+            <g text-anchor="middle">
+              <text class="name" x="164" y="552">API Gateway</text>
+              <text x="164" y="574">Spring Cloud Gateway</text>
+              <text class="tech" x="164" y="602">/api/v1</text>
+            </g>
+          </g>
+
+          <!-- One routed group. The dividers show responsibilities, not call order. -->
+          <g id="services">
+            <rect x="360" y="96" width="432" height="532" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+            <text class="name" x="384" y="136">Dịch vụ nghiệp vụ</text>
+            <text class="tech" x="768" y="136" text-anchor="end">Spring Boot</text>
+            <path class="rule" d="M384 164 H768 M576 184 V608 M384 280 H768 M384 396 H768 M384 512 H768"/>
+
+            <g data-service="event-commerce-service">
+              <g class="glyph" transform="translate(384 184)">
+                <path d="M3 6 Q3 4 5 4 H19 Q21 4 21 6 V19 Q21 21 19 21 H5 Q3 21 3 19 Z M7 2 V6 M17 2 V6 M3 9 H21"/>
+                <path d="M8 15 L11 18 L16 13"/>
+              </g>
+              <text class="name" x="384" y="232">Event Commerce</text>
+              <text x="384" y="253">Sự kiện, giữ vé và đơn hàng</text>
+            </g>
+            <g data-service="organization-service">
+              <g class="glyph" transform="translate(600 184)">
+                <path d="M2 21 H22 M4 21 V3 H15 V21 M15 9 H20 V21 M8 7 H11 M8 11 H11 M8 15 H11"/>
+              </g>
+              <text class="name" x="600" y="232">Organization</text>
+              <text x="600" y="253">Tổ chức và phân quyền</text>
+            </g>
+            <g data-service="payment-service">
+              <g class="glyph" transform="translate(384 300)">
+                <path d="M4 5 H20 Q22 5 22 7 V17 Q22 19 20 19 H4 Q2 19 2 17 V7 Q2 5 4 5 Z M2 10 H22 M6 15 H10"/>
+              </g>
+              <text class="name" x="384" y="348">Payment</text>
+              <text x="384" y="369">Thu tiền và hoàn tiền</text>
+            </g>
+            <g data-service="finance-service">
+              <g class="glyph" transform="translate(600 300)">
+                <path d="M5 2 H19 V22 L15.5 20 L12 22 L8.5 20 L5 22 Z M9 7 H15 M9 11 H15 M9 15 H12"/>
+              </g>
+              <text class="name" x="600" y="348">Finance</text>
+              <text x="600" y="369">Phí và đối soát</text>
+            </g>
+            <g data-service="discovery-service">
+              <g class="glyph" transform="translate(384 416)">
+                <circle cx="10" cy="10" r="7.5"/>
+                <path d="M15.5 15.5 L22 22 M7 12 V10 M10 12 V7 M13 12 V9"/>
+              </g>
+              <text class="name" x="384" y="464">Discovery</text>
+              <text x="384" y="485">Tìm kiếm và báo cáo</text>
+            </g>
+            <g data-service="ticket-admission-service">
+              <g class="glyph" transform="translate(600 416)">
+                <path d="M3 3 H9 V9 H3 Z M15 3 H21 V9 H15 Z M3 15 H9 V21 H3 Z M15 15 H18 V18 H21 V21 M15 19 V21 M21 14 V15"/>
+              </g>
+              <text class="name" x="600" y="464">Ticket Admission</text>
+              <text x="600" y="485">Phát hành và soát vé</text>
+            </g>
+            <g data-service="admin-operations-service">
+              <g class="glyph" transform="translate(384 532)">
+                <path d="M3 5 H7 M11 5 H21 M3 12 H13 M17 12 H21 M3 19 H6 M10 19 H21"/>
+                <circle cx="9" cy="5" r="2"/>
+                <circle cx="15" cy="12" r="2"/>
+                <circle cx="8" cy="19" r="2"/>
+              </g>
+              <text class="name" x="384" y="580">Admin Operations</text>
+              <text x="384" y="601">Cấu hình và nhật ký</text>
+            </g>
+            <g data-service="identity-service">
+              <g class="glyph" transform="translate(600 532)">
+                <path d="M4 4 H20 Q22 4 22 6 V18 Q22 20 20 20 H4 Q2 20 2 18 V6 Q2 4 4 4 Z M14 9 H19 M14 13 H17"/>
+                <circle cx="8" cy="10" r="2.5"/>
+                <path d="M4.5 16 Q8 12 11.5 16"/>
+              </g>
+              <text class="name" x="600" y="580">Identity</text>
+              <text x="600" y="601">Tài khoản và phiên đăng nhập</text>
+            </g>
+          </g>
+
+          <g id="minio">
+            <rect x="880" y="96" width="360" height="72" rx="8" fill="#f5f5f5"/>
+            <rect x="880" y="96" width="360" height="72" rx="8" fill="rgba(45,49,66,0.05)" stroke="#4f5d75"/>
+            <g class="glyph" transform="translate(904 120)">
+              <path d="M3 7 L12 2 L21 7 V17 L12 22 L3 17 Z M3 7 L12 12 L21 7 M12 12 V22 M7.5 4.5 L16.5 9.5"/>
+            </g>
+            <text class="name" x="944" y="127">MinIO</text>
+            <text class="tech" x="1216" y="127" text-anchor="end">S3</text>
+            <text x="944" y="148">Ảnh sự kiện, hồ sơ xác minh và vé PDF</text>
+          </g>
+
+          <g id="postgres">
+            <rect x="880" y="208" width="360" height="80" rx="8" fill="#f5f5f5"/>
+            <rect x="880" y="208" width="360" height="80" rx="8" fill="rgba(45,49,66,0.05)" stroke="#4f5d75"/>
+            <g class="glyph" transform="translate(904 236)">
+              <ellipse cx="12" cy="5.5" rx="8.5" ry="3.5"/>
+              <path d="M3.5 5.5 V18.5 A8.5 3.5 0 0 0 20.5 18.5 V5.5 M3.5 12 A8.5 3.5 0 0 0 20.5 12"/>
+            </g>
+            <text class="name" x="944" y="243">PostgreSQL</text>
+            <text x="944" y="265">Mỗi dịch vụ sở hữu schema riêng</text>
+          </g>
+
+          <g id="kafka">
+            <rect x="880" y="328" width="144" height="108" rx="8" fill="#f5f5f5"/>
+            <rect x="880" y="328" width="144" height="108" rx="8" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.6"/>
+            <g class="glyph focus-glyph" transform="translate(940 344)">
+              <circle cx="6" cy="12" r="3.5"/>
+              <circle cx="13" cy="4" r="2.5"/>
+              <circle cx="19" cy="12" r="2.5"/>
+              <circle cx="13" cy="20" r="2.5"/>
+              <path d="M8.5 9.5 L11.5 6 M9.5 12 H16.5 M8.5 14.5 L11.5 18"/>
+            </g>
+            <text class="name" x="952" y="391" text-anchor="middle">Kafka</text>
+            <text x="952" y="413" text-anchor="middle">Sự kiện JSON</text>
+          </g>
+
+          <g id="notification" data-service="notification-service">
+            <rect x="1072" y="328" width="168" height="108" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+            <g class="glyph" transform="translate(1144 344)">
+              <path d="M4 17 Q6 14 6 11 V9 A6 6 0 0 1 18 9 V11 Q18 14 20 17 Z M10 20 Q12 23 14 20 M12 2 V3"/>
+            </g>
+            <text class="name" x="1156" y="391" text-anchor="middle">Notification</text>
+            <text x="1156" y="413" text-anchor="middle">Gửi thư nghiệp vụ</text>
+          </g>
+
+          <g id="mailhog">
+            <rect x="880" y="516" width="360" height="112" rx="8" fill="#f5f5f5"/>
+            <rect x="880" y="516" width="360" height="112" rx="8" fill="rgba(45,49,66,0.03)" stroke="#5a6580"/>
+            <g class="glyph" transform="translate(904 540)">
+              <path d="M4 5 H20 Q22 5 22 7 V17 Q22 19 20 19 H4 Q2 19 2 17 V7 Q2 5 4 5 Z M3 6 L12 13 L21 6"/>
+            </g>
+            <text class="name" x="944" y="557">MailHog</text>
+            <text x="944" y="580">Thư tài khoản từ Identity</text>
+            <text x="944" y="601">Thư đơn hàng và vé từ Notification</text>
+          </g>
+
+          <path class="rule" d="M40 660 H1240"/>
+          <g>
+            <path d="M40 690 H76" stroke="#2e5aa8" stroke-width="1.6"/>
+            <path d="M68 686 L78 690 L68 694 Z" fill="#2e5aa8"/>
+            <text class="legend" x="88" y="694">Yêu cầu HTTP</text>
+            <path d="M228 690 H264" stroke="#4f5d75" stroke-width="1.6"/>
+            <path d="M256 686 L266 690 L256 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="276" y="694">Truy cập dữ liệu hoặc gửi thư</text>
+            <path d="M500 690 H536" stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4"/>
+            <path d="M528 686 L538 690 L528 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="548" y="694">Sự kiện bất đồng bộ</text>
+            <text class="legend" x="1240" y="694" text-anchor="end">Docker Compose khởi chạy Redis. Event Commerce lưu lượt giữ vé trong PostgreSQL.</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption>
+        <p>Khi Event Commerce xác nhận đơn, Ticket Admission nhận sự kiện qua Kafka và <strong>phát hành vé</strong>. Notification gửi thư cho khách khi vé đã sẵn sàng.</p>
+        <p>Khi ban tổ chức <strong>tải ảnh sự kiện</strong>, Event Commerce cấp URL có chữ ký để trình duyệt gửi ảnh trực tiếp lên MinIO.</p>
+      </figcaption>
+    </figure>
+
+    <section id="dang-nhap" aria-labelledby="dang-nhap-heading">
+      <header>
+        <div>
+          <p class="eyebrow">Biểu đồ tuần tự</p>
+          <h2 id="dang-nhap-heading">Đăng nhập và xem sự kiện của tổ chức</h2>
+        </div>
+        <a class="to-index" href="#tong-quan">Về mục lục ↑</a>
+      </header>
+      <figure>
+        <p class="scroll-hint">Cuộn ngang để xem toàn bộ sơ đồ.</p>
+        <div class="diagram-container" tabindex="0" role="region" aria-labelledby="dang-nhap-heading">
+          <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img"
+               aria-labelledby="dang-nhap-title dang-nhap-desc">
+            <title id="dang-nhap-title">Đăng nhập và xem sự kiện của tổ chức</title>
+            <desc id="dang-nhap-desc">Identity xác thực người dùng, sau đó Event Commerce kiểm tra phiên và quyền của thành viên với Organization trước khi trả thông tin sự kiện.</desc>
+            <defs>
+              <marker id="dang-nhap-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+              </marker>
+              <marker id="dang-nhap-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+              </marker>
+              <marker id="dang-nhap-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+              </marker>
+            </defs>
+            <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+            <line x1="144" y1="124" x2="144" y2="636" stroke="#9096a4" stroke-width="1" stroke-dasharray="4 5"/>
+            <line x1="392" y1="124" x2="392" y2="636" stroke="#9096a4" stroke-width="1" stroke-dasharray="4 5"/>
+            <line x1="800" y1="124" x2="800" y2="636" stroke="#9096a4" stroke-width="1" stroke-dasharray="4 5"/>
+            <line x1="1128" y1="124" x2="1128" y2="636" stroke="#9096a4" stroke-width="1" stroke-dasharray="4 5"/>
+
+            <line x1="144" y1="168" x2="388" y2="168" data-from="dang-nhap-portal" data-to="dang-nhap-identity"
+                  stroke="#2e5aa8" stroke-width="1.6" marker-end="url(#dang-nhap-arrow-link)"/>
+            <path d="M396 216 H556 Q564 216 564 224 V232 Q564 240 556 240 H396" fill="none" data-from="dang-nhap-identity" data-to="dang-nhap-identity"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#dang-nhap-arrow)"/>
+            <line x1="388" y1="280" x2="144" y2="280" data-from="dang-nhap-identity" data-to="dang-nhap-portal"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#dang-nhap-arrow)"/>
+            <line x1="144" y1="332" x2="796" y2="332" data-from="dang-nhap-portal" data-to="dang-nhap-commerce"
+                  stroke="#2e5aa8" stroke-width="1.6" marker-end="url(#dang-nhap-arrow-link)"/>
+            <path d="M804 380 H964 Q972 380 972 388 V396 Q972 404 964 404 H804" fill="none" data-from="dang-nhap-commerce" data-to="dang-nhap-commerce"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#dang-nhap-arrow)"/>
+            <line x1="796" y1="444" x2="396" y2="444" data-from="dang-nhap-commerce" data-to="dang-nhap-identity"
+                  stroke="#2e5aa8" stroke-width="1.6" marker-end="url(#dang-nhap-arrow-link)"/>
+            <line x1="396" y1="488" x2="796" y2="488" data-from="dang-nhap-identity" data-to="dang-nhap-commerce"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#dang-nhap-arrow)"/>
+            <line x1="804" y1="532" x2="1124" y2="532" data-from="dang-nhap-commerce" data-to="dang-nhap-organization"
+                  stroke="#2e5aa8" stroke-width="1.6" marker-end="url(#dang-nhap-arrow-link)"/>
+            <line x1="1124" y1="576" x2="804" y2="576" data-from="dang-nhap-organization" data-to="dang-nhap-commerce"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#dang-nhap-arrow)"/>
+            <line x1="796" y1="628" x2="144" y2="628" data-from="dang-nhap-commerce" data-to="dang-nhap-portal"
+                  stroke="#bf4520" stroke-width="1.6" marker-end="url(#dang-nhap-arrow-accent)"/>
+
+            <rect x="222" y="144" width="88" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="266" y="156" text-anchor="middle">ĐĂNG NHẬP</text>
+            <rect x="432" y="192" width="88" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="476" y="204" text-anchor="middle">LƯU PHIÊN</text>
+            <rect x="206" y="256" width="120" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="266" y="268" text-anchor="middle">JWT VÀ COOKIE</text>
+            <rect x="422" y="308" width="96" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="470" y="320" text-anchor="middle">MỞ SỰ KIỆN</text>
+            <rect x="828" y="356" width="112" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="884" y="368" text-anchor="middle">KIỂM TRA JWT</text>
+            <rect x="536" y="420" width="120" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="596" y="432" text-anchor="middle">TRA CỨU PHIÊN</text>
+            <rect x="560" y="464" width="72" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="596" y="476" text-anchor="middle">VAI TRÒ</text>
+            <rect x="900" y="508" width="128" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="964" y="520" text-anchor="middle">KIỂM TRA QUYỀN</text>
+            <rect x="908" y="552" width="112" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="964" y="564" text-anchor="middle">CÓ QUYỀN XEM</text>
+            <rect x="430" y="604" width="80" height="16" fill="#f5f5f5"/>
+            <text class="edge key" x="470" y="616" text-anchor="middle">CHI TIẾT</text>
+
+            <g id="dang-nhap-portal">
+              <rect x="40" y="44" width="208" height="80" rx="8" fill="#e5e6e8" stroke="#5a6580" stroke-width="1.2"/>
+              <text class="name" x="144" y="78" text-anchor="middle">Ban tổ chức</text>
+              <text x="144" y="100" text-anchor="middle">Cổng quản lý sự kiện</text>
+            </g>
+            <g id="dang-nhap-identity">
+              <rect x="288" y="44" width="208" height="80" rx="8" fill="#f1e7e4" stroke="#bf4520" stroke-width="1.6"/>
+              <text class="name" x="392" y="78" text-anchor="middle">Identity</text>
+              <text x="392" y="100" text-anchor="middle">Tài khoản và phiên</text>
+            </g>
+            <rect x="388" y="164" width="8" height="120" fill="#e5e6e8" stroke="#4f5d75" stroke-width="0.8"/>
+            <rect x="388" y="440" width="8" height="52" fill="#e5e6e8" stroke="#4f5d75" stroke-width="0.8"/>
+            <g id="dang-nhap-commerce">
+              <rect x="696" y="44" width="208" height="80" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="800" y="78" text-anchor="middle">Event Commerce</text>
+              <text x="800" y="100" text-anchor="middle">Dữ liệu sự kiện</text>
+            </g>
+            <rect x="796" y="328" width="8" height="304" fill="#e5e6e8" stroke="#4f5d75" stroke-width="0.8"/>
+            <g id="dang-nhap-organization">
+              <rect x="1024" y="44" width="208" height="80" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="1128" y="78" text-anchor="middle">Organization</text>
+              <text x="1128" y="100" text-anchor="middle">Quyền thành viên</text>
+            </g>
+            <rect x="1124" y="528" width="8" height="52" fill="#e5e6e8" stroke="#4f5d75" stroke-width="0.8"/>
+
+            <path class="rule" d="M40 660 H1240"/>
+            <path d="M40 690 H72" stroke="#2e5aa8" stroke-width="1.6"/>
+            <path d="M68 686 L78 690 L68 694 Z" fill="#2e5aa8"/>
+            <text class="legend" x="88" y="694">Yêu cầu HTTP</text>
+            <path d="M248 690 H280" stroke="#4f5d75" stroke-width="1.6"/>
+            <path d="M276 686 L286 690 L276 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="296" y="694">Xử lý nội bộ</text>
+            <path d="M444 690 H476" stroke="#4f5d75" stroke-width="1.6" stroke-dasharray="5 4"/>
+            <path d="M472 686 L482 690 L472 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="492" y="694">Phản hồi</text>
+            <path d="M620 690 H652" stroke="#bf4520" stroke-width="1.6"/>
+            <path d="M648 686 L658 690 L648 694 Z" fill="#bf4520"/>
+            <text class="legend" x="668" y="694">Trả kết quả cho người dùng</text>
+            <text class="legend" x="1240" y="694" text-anchor="end">Trình duyệt gọi API qua Gateway.</text>
+          </svg>
+        </div>
+        <figcaption>
+          <p>Khi đăng nhập thành công, Identity trả <strong>mã truy cập</strong> và đặt cookie để làm mới phiên. Trình duyệt gửi mã truy cập khi mở sự kiện.</p>
+          <p>Event Commerce kiểm tra phiên với Identity rồi hỏi Organization về <strong>quyền xem sự kiện</strong>. Nếu phiên hết hiệu lực, yêu cầu dừng ở bước xác thực.</p>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="su-kien" aria-labelledby="su-kien-heading">
+      <header>
+        <div>
+          <p class="eyebrow">Biểu đồ trạng thái</p>
+          <h2 id="su-kien-heading">Từ bản nháp đến khi sự kiện kết thúc</h2>
+        </div>
+        <a class="to-index" href="#tong-quan">Về mục lục ↑</a>
+      </header>
+      <figure>
+        <p class="scroll-hint">Cuộn ngang để xem toàn bộ sơ đồ.</p>
+        <div class="diagram-container" tabindex="0" role="region" aria-labelledby="su-kien-heading">
+          <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img"
+               aria-labelledby="su-kien-title su-kien-desc">
+            <title id="su-kien-title">Từ bản nháp đến khi sự kiện kết thúc</title>
+            <desc id="su-kien-desc">Ban tổ chức gửi sự kiện cho quản trị viên xét duyệt rồi chủ động công bố bản được duyệt để sự kiện xuất hiện trên trang tìm kiếm.</desc>
+            <defs>
+              <marker id="su-kien-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+              </marker>
+              <marker id="su-kien-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+              </marker>
+              <marker id="su-kien-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+              </marker>
+            </defs>
+            <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+            <line x1="58" y1="208" x2="128" y2="208" data-from="su-kien-start" data-to="su-kien-draft"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#su-kien-arrow)"/>
+            <line x1="320" y1="208" x2="440" y2="208" data-from="su-kien-draft" data-to="su-kien-review"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#su-kien-arrow)"/>
+            <line x1="632" y1="208" x2="736" y2="208" data-from="su-kien-review" data-to="su-kien-approved"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#su-kien-arrow)"/>
+            <line x1="928" y1="208" x2="1040" y2="208" data-from="su-kien-approved" data-to="su-kien-published"
+                  stroke="#bf4520" stroke-width="1.6" marker-end="url(#su-kien-arrow-accent)"/>
+            <path d="M832 152 V80 Q832 72 824 72 H232 Q224 72 224 80 V152" fill="none" data-from="su-kien-approved" data-to="su-kien-draft"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#su-kien-arrow)"/>
+            <line x1="504" y1="264" x2="504" y2="448" data-from="su-kien-review" data-to="su-kien-rejected"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#su-kien-arrow)"/>
+            <line x1="568" y1="448" x2="568" y2="264" data-from="su-kien-rejected" data-to="su-kien-review"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#su-kien-arrow)"/>
+            <path d="M440 504 H232 Q224 504 224 496 V264" fill="none" data-from="su-kien-rejected" data-to="su-kien-draft"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#su-kien-arrow)"/>
+            <line x1="1136" y1="264" x2="1136" y2="448" data-from="su-kien-published" data-to="su-kien-ongoing"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#su-kien-arrow)"/>
+            <line x1="1040" y1="504" x2="928" y2="504" data-from="su-kien-ongoing" data-to="su-kien-completed"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#su-kien-arrow)"/>
+
+            <rect x="72" y="184" width="40" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="92" y="196" text-anchor="middle">TẠO</text>
+            <rect x="336" y="184" width="88" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="380" y="196" text-anchor="middle">GỬI DUYỆT</text>
+            <rect x="656" y="184" width="56" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="684" y="196" text-anchor="middle">DUYỆT</text>
+            <rect x="948" y="184" width="72" height="16" fill="#f5f5f5"/>
+            <text class="edge key" x="984" y="196" text-anchor="middle">CÔNG BỐ</text>
+            <rect x="472" y="48" width="112" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="528" y="60" text-anchor="middle">SỬA NỘI DUNG</text>
+            <rect x="424" y="348" width="72" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="460" y="360" text-anchor="middle">TỪ CHỐI</text>
+            <rect x="576" y="348" width="72" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="612" y="360" text-anchor="middle">GỬI LẠI</text>
+            <rect x="292" y="480" width="88" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="336" y="492" text-anchor="middle">CHỈNH SỬA</text>
+            <rect x="1056" y="348" width="72" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="1092" y="360" text-anchor="middle">BẮT ĐẦU</text>
+            <rect x="944" y="480" width="80" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="984" y="492" text-anchor="middle">KẾT THÚC</text>
+
+            <g id="su-kien-start">
+              <circle cx="52" cy="208" r="6" fill="#2d3142"/>
+            </g>
+            <g id="su-kien-draft">
+              <rect x="128" y="152" width="192" height="112" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="224" y="191" text-anchor="middle">Bản nháp</text>
+              <text class="tech" x="224" y="213" text-anchor="middle">DRAFT</text>
+              <text x="224" y="235" text-anchor="middle">Ban tổ chức soạn nội dung</text>
+            </g>
+            <g id="su-kien-review">
+              <rect x="440" y="152" width="192" height="112" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="536" y="191" text-anchor="middle">Chờ duyệt</text>
+              <text class="tech" x="536" y="213" text-anchor="middle">PENDING_REVIEW</text>
+              <text x="536" y="235" text-anchor="middle">Quản trị viên xét duyệt</text>
+            </g>
+            <g id="su-kien-approved">
+              <rect x="736" y="152" width="192" height="112" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="832" y="191" text-anchor="middle">Đã duyệt</text>
+              <text class="tech" x="832" y="213" text-anchor="middle">APPROVED</text>
+              <text x="832" y="235" text-anchor="middle">Chờ ban tổ chức công bố</text>
+            </g>
+            <g id="su-kien-published">
+              <rect x="1040" y="152" width="192" height="112" rx="8" fill="#f1e7e4" stroke="#bf4520" stroke-width="1.6"/>
+              <text class="name" x="1136" y="191" text-anchor="middle">Đã công bố</text>
+              <text class="tech" x="1136" y="213" text-anchor="middle">PUBLISHED</text>
+              <text x="1136" y="235" text-anchor="middle">Hiển thị công khai</text>
+            </g>
+            <g id="su-kien-rejected">
+              <rect x="440" y="448" width="192" height="112" rx="8" fill="#efefef" stroke="#5a6580" stroke-width="1.2"/>
+              <text class="name" x="536" y="487" text-anchor="middle">Bị từ chối</text>
+              <text class="tech" x="536" y="509" text-anchor="middle">REJECTED</text>
+              <text x="536" y="531" text-anchor="middle">Có lý do từ chối</text>
+            </g>
+            <g id="su-kien-ongoing">
+              <rect x="1040" y="448" width="192" height="112" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="1136" y="487" text-anchor="middle">Đang diễn ra</text>
+              <text class="tech" x="1136" y="509" text-anchor="middle">ONGOING</text>
+              <text x="1136" y="531" text-anchor="middle">Đã đến giờ bắt đầu</text>
+            </g>
+            <g id="su-kien-completed">
+              <rect x="736" y="448" width="192" height="112" rx="8" fill="#ebebec" stroke="#4f5d75" stroke-width="1.2"/>
+              <text class="name" x="832" y="487" text-anchor="middle">Đã kết thúc</text>
+              <text class="tech" x="832" y="509" text-anchor="middle">COMPLETED</text>
+              <text x="832" y="531" text-anchor="middle">Có thể xét đối soát</text>
+            </g>
+
+            <path class="rule" d="M40 660 H1240"/>
+            <path d="M40 690 H72" stroke="#4f5d75" stroke-width="1.6"/>
+            <path d="M68 686 L78 690 L68 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="88" y="694">Thay đổi trạng thái</text>
+            <path d="M332 690 H364" stroke="#bf4520" stroke-width="1.6"/>
+            <path d="M360 686 L370 690 L360 694 Z" fill="#bf4520"/>
+            <text class="legend" x="380" y="694">Công bố sự kiện</text>
+            <path d="M596 690 H628" stroke="#4f5d75" stroke-width="1.6" stroke-dasharray="5 4"/>
+            <path d="M624 686 L634 690 L624 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="644" y="694">Sửa hoặc gửi duyệt lại</text>
+            <text class="legend" x="1240" y="694" text-anchor="end">Lịch sự kiện quyết định thời điểm bắt đầu và kết thúc.</text>
+          </svg>
+        </div>
+        <figcaption>
+          <p>Ban tổ chức có thể sửa bản bị từ chối hoặc gửi duyệt lại. Khi nội dung đã duyệt thay đổi, sự kiện trở về <strong>bản nháp</strong> để duyệt lại.</p>
+          <p>Sau khi ban tổ chức <strong>công bố</strong>, Discovery nhận sự kiện qua Kafka và cập nhật kết quả tìm kiếm. Xem thêm <a href="#huy-su-kien">luồng hủy sự kiện</a>.</p>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="giu-ve" aria-labelledby="giu-ve-heading">
+      <header>
+        <div>
+          <p class="eyebrow">Biểu đồ tuần tự</p>
+          <h2 id="giu-ve-heading">Giữ vé và tạo đơn hàng</h2>
+        </div>
+        <a class="to-index" href="#tong-quan">Về mục lục ↑</a>
+      </header>
+      <figure>
+        <p class="scroll-hint">Cuộn ngang để xem toàn bộ sơ đồ.</p>
+        <div class="diagram-container" tabindex="0" role="region" aria-labelledby="giu-ve-heading">
+          <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img"
+               aria-labelledby="giu-ve-title giu-ve-desc">
+            <title id="giu-ve-title">Giữ vé và tạo đơn hàng</title>
+            <desc id="giu-ve-desc">Event Commerce kiểm tra yêu cầu mới, khóa sự kiện, lấy báo phí từ Finance rồi lưu phần vé đã giữ và đơn hàng trong cùng giao dịch.</desc>
+            <defs>
+              <marker id="giu-ve-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+              </marker>
+              <marker id="giu-ve-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+              </marker>
+              <marker id="giu-ve-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+              </marker>
+            </defs>
+            <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+            <line x1="144" y1="124" x2="144" y2="636" stroke="#9096a4" stroke-width="1" stroke-dasharray="4 5"/>
+            <line x1="448" y1="124" x2="448" y2="636" stroke="#9096a4" stroke-width="1" stroke-dasharray="4 5"/>
+            <line x1="864" y1="124" x2="864" y2="636" stroke="#9096a4" stroke-width="1" stroke-dasharray="4 5"/>
+            <line x1="1136" y1="124" x2="1136" y2="636" stroke="#9096a4" stroke-width="1" stroke-dasharray="4 5"/>
+
+            <line x1="144" y1="168" x2="444" y2="168" data-from="giu-ve-buyer" data-to="giu-ve-commerce"
+                  stroke="#2e5aa8" stroke-width="1.6" marker-end="url(#giu-ve-arrow-link)"/>
+            <line x1="444" y1="212" x2="144" y2="212" data-from="giu-ve-commerce" data-to="giu-ve-buyer"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#giu-ve-arrow)"/>
+            <line x1="144" y1="268" x2="444" y2="268" data-from="giu-ve-buyer" data-to="giu-ve-commerce"
+                  stroke="#2e5aa8" stroke-width="1.6" marker-end="url(#giu-ve-arrow-link)"/>
+            <line x1="452" y1="316" x2="860" y2="316" data-from="giu-ve-commerce" data-to="giu-ve-database"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#giu-ve-arrow)"/>
+            <line x1="860" y1="360" x2="452" y2="360" data-from="giu-ve-database" data-to="giu-ve-commerce"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#giu-ve-arrow)"/>
+            <line x1="452" y1="408" x2="860" y2="408" data-from="giu-ve-commerce" data-to="giu-ve-database"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#giu-ve-arrow)"/>
+            <line x1="452" y1="456" x2="1132" y2="456" data-from="giu-ve-commerce" data-to="giu-ve-finance"
+                  stroke="#2e5aa8" stroke-width="1.6" marker-end="url(#giu-ve-arrow-link)"/>
+            <line x1="1132" y1="504" x2="452" y2="504" data-from="giu-ve-finance" data-to="giu-ve-commerce"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#giu-ve-arrow)"/>
+            <line x1="452" y1="552" x2="860" y2="552" data-from="giu-ve-commerce" data-to="giu-ve-database"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#giu-ve-arrow)"/>
+            <line x1="452" y1="596" x2="860" y2="596" data-from="giu-ve-commerce" data-to="giu-ve-database"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#giu-ve-arrow)"/>
+            <line x1="444" y1="632" x2="144" y2="632" data-from="giu-ve-commerce" data-to="giu-ve-buyer"
+                  stroke="#bf4520" stroke-width="1.6" marker-end="url(#giu-ve-arrow-accent)"/>
+
+            <rect x="246" y="144" width="96" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="294" y="156" text-anchor="middle">XEM GIÁ VÉ</text>
+            <rect x="230" y="188" width="128" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="294" y="200" text-anchor="middle">GIÁ, ĐIỀU KIỆN</text>
+            <rect x="230" y="244" width="128" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="294" y="256" text-anchor="middle">YÊU CẦU GIỮ VÉ</text>
+            <rect x="604" y="292" width="104" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="656" y="304" text-anchor="middle">TRA KHÓA CŨ</text>
+            <rect x="604" y="336" width="104" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="656" y="348" text-anchor="middle">YÊU CẦU MỚI</text>
+            <rect x="600" y="384" width="112" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="656" y="396" text-anchor="middle">KHÓA SỰ KIỆN</text>
+            <rect x="740" y="432" width="104" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="792" y="444" text-anchor="middle">XIN BÁO PHÍ</text>
+            <rect x="728" y="480" width="128" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="792" y="492" text-anchor="middle">PHÍ VÀ MỐC GIỜ</text>
+            <rect x="624" y="528" width="64" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="656" y="540" text-anchor="middle">GIỮ VÉ</text>
+            <rect x="620" y="572" width="72" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="656" y="584" text-anchor="middle">LƯU ĐƠN</text>
+            <rect x="234" y="608" width="120" height="16" fill="#f5f5f5"/>
+            <text class="edge key" x="294" y="620" text-anchor="middle">MÃ ĐƠN VÀ HẠN</text>
+
+            <g id="giu-ve-buyer">
+              <rect x="40" y="44" width="208" height="80" rx="8" fill="#e5e6e8" stroke="#5a6580" stroke-width="1.2"/>
+              <text class="name" x="144" y="78" text-anchor="middle">Khách mua vé</text>
+              <text x="144" y="100" text-anchor="middle">Chọn hạng vé và số lượng</text>
+            </g>
+            <g id="giu-ve-commerce">
+              <rect x="344" y="44" width="208" height="80" rx="8" fill="#f1e7e4" stroke="#bf4520" stroke-width="1.6"/>
+              <text class="name" x="448" y="78" text-anchor="middle">Event Commerce</text>
+              <text x="448" y="100" text-anchor="middle">Xử lý đơn hàng</text>
+            </g>
+            <rect x="444" y="164" width="8" height="52" fill="#e5e6e8" stroke="#4f5d75" stroke-width="0.8"/>
+            <rect x="444" y="264" width="8" height="368" fill="#e5e6e8" stroke="#4f5d75" stroke-width="0.8"/>
+            <g id="giu-ve-database">
+              <rect x="760" y="44" width="208" height="80" rx="8" fill="#ebebec" stroke="#4f5d75" stroke-width="1.2"/>
+              <text class="name" x="864" y="78" text-anchor="middle">PostgreSQL</text>
+              <text x="864" y="100" text-anchor="middle">Schema event_commerce</text>
+            </g>
+            <rect x="860" y="312" width="8" height="52" fill="#e5e6e8" stroke="#4f5d75" stroke-width="0.8"/>
+            <rect x="860" y="404" width="8" height="20" fill="#e5e6e8" stroke="#4f5d75" stroke-width="0.8"/>
+            <rect x="860" y="548" width="8" height="64" fill="#e5e6e8" stroke="#4f5d75" stroke-width="0.8"/>
+            <g id="giu-ve-finance">
+              <rect x="1032" y="44" width="208" height="80" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="1136" y="78" text-anchor="middle">Finance</text>
+              <text x="1136" y="100" text-anchor="middle">Tính phí theo dòng vé</text>
+            </g>
+            <rect x="1132" y="452" width="8" height="56" fill="#e5e6e8" stroke="#4f5d75" stroke-width="0.8"/>
+
+            <path class="rule" d="M40 660 H1240"/>
+            <path d="M40 690 H72" stroke="#2e5aa8" stroke-width="1.6"/>
+            <path d="M68 686 L78 690 L68 694 Z" fill="#2e5aa8"/>
+            <text class="legend" x="88" y="694">Yêu cầu HTTP</text>
+            <path d="M240 690 H272" stroke="#4f5d75" stroke-width="1.6"/>
+            <path d="M268 686 L278 690 L268 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="288" y="694">Thao tác dữ liệu</text>
+            <path d="M448 690 H480" stroke="#4f5d75" stroke-width="1.6" stroke-dasharray="5 4"/>
+            <path d="M476 686 L486 690 L476 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="496" y="694">Phản hồi</text>
+            <path d="M620 690 H652" stroke="#bf4520" stroke-width="1.6"/>
+            <path d="M648 686 L658 690 L648 694 Z" fill="#bf4520"/>
+            <text class="legend" x="668" y="694">Đơn chờ xác nhận</text>
+            <text class="legend" x="1240" y="694" text-anchor="end">Hạn giữ vé tính từ thời điểm Finance chốt phí.</text>
+          </svg>
+        </div>
+        <figcaption>
+          <p>Event Commerce ghi <strong>lượt giữ vé và đơn hàng</strong> trong cùng giao dịch. Nếu ghi đơn thất bại, hệ thống hoàn tác cả phần vé đã giữ.</p>
+          <p>Gửi lại cùng <code>Idempotency-Key</code> và nội dung sẽ trả đơn cùng hạn cũ. Nếu nội dung thay đổi, hệ thống trả <code>409 IDEMPOTENCY_CONFLICT</code>.</p>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="thanh-toan" aria-labelledby="thanh-toan-heading">
+      <header>
+        <div>
+          <p class="eyebrow">Biểu đồ phân làn</p>
+          <h2 id="thanh-toan-heading">Thanh toán thành công và xác nhận đơn</h2>
+        </div>
+        <a class="to-index" href="#tong-quan">Về mục lục ↑</a>
+      </header>
+      <figure>
+        <p class="scroll-hint">Cuộn ngang để xem toàn bộ sơ đồ.</p>
+        <div class="diagram-container" tabindex="0" role="region" aria-labelledby="thanh-toan-heading">
+          <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img"
+               aria-labelledby="thanh-toan-title thanh-toan-desc">
+            <title id="thanh-toan-title">Thanh toán thành công và xác nhận đơn</title>
+            <desc id="thanh-toan-desc">Payment ghi nhận khoản thu và báo cho Event Commerce đối chiếu trước khi xác nhận đơn hàng và phát tín hiệu phát vé.</desc>
+            <defs>
+              <marker id="thanh-toan-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+              </marker>
+              <marker id="thanh-toan-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+              </marker>
+              <marker id="thanh-toan-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+              </marker>
+              <marker id="thanh-toan-arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4f5d75" stroke-width="1.2"/>
+              </marker>
+            </defs>
+            <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+            <path class="rule" d="M40 80 H1240 M440 36 V628 M840 36 V628"/>
+            <text class="band-title" x="240" y="60" text-anchor="middle">KHÁCH MUA VÉ</text>
+            <text class="band-title" x="640" y="60" text-anchor="middle">PAYMENT</text>
+            <text class="band-title" x="1040" y="60" text-anchor="middle">EVENT COMMERCE</text>
+
+            <line x1="364" y1="148" x2="516" y2="148" data-from="thanh-toan-start" data-to="thanh-toan-read"
+                  stroke="#2e5aa8" stroke-width="1.6" marker-end="url(#thanh-toan-arrow-link)"/>
+            <line x1="764" y1="148" x2="916" y2="148" data-from="thanh-toan-read" data-to="thanh-toan-claim"
+                  stroke="#2e5aa8" stroke-width="1.6" marker-end="url(#thanh-toan-arrow-link)"/>
+            <path d="M1040 188 V284 Q1040 292 1032 292 H764" fill="none" data-from="thanh-toan-claim" data-to="thanh-toan-session"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#thanh-toan-arrow)"/>
+            <line x1="516" y1="292" x2="364" y2="292" data-from="thanh-toan-session" data-to="thanh-toan-method"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#thanh-toan-arrow)"/>
+            <path d="M240 332 V428 Q240 436 248 436 H516" fill="none" data-from="thanh-toan-method" data-to="thanh-toan-receipt"
+                  stroke="#2e5aa8" stroke-width="1.6" marker-end="url(#thanh-toan-arrow-link)"/>
+            <line x1="764" y1="436" x2="916" y2="436" data-from="thanh-toan-receipt" data-to="thanh-toan-check"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#thanh-toan-arrow-open)"/>
+            <line x1="1040" y1="476" x2="1040" y2="540" data-from="thanh-toan-check" data-to="thanh-toan-confirm"
+                  stroke="#bf4520" stroke-width="1.6" marker-end="url(#thanh-toan-arrow-accent)"/>
+            <line x1="916" y1="580" x2="764" y2="580" data-from="thanh-toan-confirm" data-to="thanh-toan-result"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#thanh-toan-arrow-open)"/>
+
+            <rect x="408" y="124" width="64" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="440" y="136" text-anchor="middle">MÃ ĐƠN</text>
+            <rect x="776" y="124" width="128" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="840" y="136" text-anchor="middle">YÊU CẦU CẤP MÃ</text>
+            <rect x="844" y="268" width="112" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="900" y="280" text-anchor="middle">MÃ GIAO DỊCH</text>
+            <rect x="396" y="268" width="88" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="440" y="280" text-anchor="middle">PHIÊN MỚI</text>
+            <rect x="328" y="412" width="104" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="380" y="424" text-anchor="middle">QR HOẶC THẺ</text>
+            <rect x="788" y="412" width="104" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="840" y="424" text-anchor="middle">ĐÃ THU TIỀN</text>
+            <rect x="1048" y="500" width="64" height="16" fill="#f5f5f5"/>
+            <text class="edge key" x="1080" y="512" text-anchor="middle">HỢP LỆ</text>
+            <rect x="792" y="556" width="96" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="840" y="568" text-anchor="middle">ĐÃ ÁP DỤNG</text>
+
+            <g id="thanh-toan-start">
+              <rect x="116" y="108" width="248" height="80" rx="8" fill="#e5e6e8" stroke="#5a6580" stroke-width="1.2"/>
+              <text class="name" x="240" y="142" text-anchor="middle">Mở trang thanh toán</text>
+              <text x="240" y="164" text-anchor="middle">Chọn đơn hàng cần thanh toán</text>
+            </g>
+            <g id="thanh-toan-read">
+              <rect x="516" y="108" width="248" height="80" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="640" y="142" text-anchor="middle">Kiểm tra chủ đơn</text>
+              <text x="640" y="164" text-anchor="middle">Đọc đơn từ Event Commerce</text>
+            </g>
+            <g id="thanh-toan-claim">
+              <rect x="916" y="108" width="248" height="80" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="1040" y="142" text-anchor="middle">Cấp mã giao dịch</text>
+              <text x="1040" y="164" text-anchor="middle">Gắn lần thanh toán với đơn</text>
+            </g>
+            <g id="thanh-toan-session">
+              <rect x="516" y="252" width="248" height="80" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="640" y="286" text-anchor="middle">Tạo phiên thanh toán</text>
+              <text x="640" y="308" text-anchor="middle">Lưu giao dịch và phiên mô phỏng</text>
+            </g>
+            <g id="thanh-toan-method">
+              <rect x="116" y="252" width="248" height="80" rx="8" fill="#e5e6e8" stroke="#5a6580" stroke-width="1.2"/>
+              <text class="name" x="240" y="286" text-anchor="middle">Chọn cách trả tiền</text>
+              <text x="240" y="308" text-anchor="middle">Thanh toán bằng QR hoặc thẻ</text>
+            </g>
+            <g id="thanh-toan-receipt">
+              <rect x="516" y="396" width="248" height="80" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="640" y="430" text-anchor="middle">Xác minh khoản thu</text>
+              <text x="640" y="452" text-anchor="middle">Ghi nhận giao dịch thành công</text>
+            </g>
+            <g id="thanh-toan-check">
+              <rect x="916" y="396" width="248" height="80" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="1040" y="430" text-anchor="middle">Đối chiếu đơn hàng</text>
+              <text x="1040" y="452" text-anchor="middle">Kiểm tra khoản thu và điều kiện</text>
+            </g>
+            <g id="thanh-toan-confirm">
+              <rect x="916" y="540" width="248" height="80" rx="8" fill="#f1e7e4" stroke="#bf4520" stroke-width="1.6"/>
+              <text class="name" x="1040" y="574" text-anchor="middle">Xác nhận đơn</text>
+              <text x="1040" y="596" text-anchor="middle">Chuyển vé đang giữ sang đã bán</text>
+            </g>
+            <g id="thanh-toan-result">
+              <rect x="516" y="540" width="248" height="80" rx="8" fill="#ebebec" stroke="#4f5d75" stroke-width="1.2"/>
+              <text class="name" x="640" y="574" text-anchor="middle">Cập nhật giao dịch</text>
+              <text x="640" y="596" text-anchor="middle">Ghi nhận kết quả APPLIED</text>
+            </g>
+
+            <path class="rule" d="M40 660 H1240"/>
+            <path d="M40 690 H72" stroke="#2e5aa8" stroke-width="1.6"/>
+            <path d="M68 686 L78 690 L68 694 Z" fill="#2e5aa8"/>
+            <text class="legend" x="88" y="694">Yêu cầu HTTP</text>
+            <path d="M248 690 H280" stroke="#4f5d75" stroke-width="1.6" stroke-dasharray="5 4"/>
+            <path d="M276 686 L286 690 L276 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="296" y="694">Phản hồi</text>
+            <path d="M444 690 H476" stroke="#4f5d75" stroke-width="1.6" stroke-dasharray="5 4"/>
+            <path d="M472 686 L482 690 L472 694" stroke="#4f5d75" stroke-width="1.6" fill="none"/>
+            <text class="legend" x="492" y="694">Sự kiện qua Kafka</text>
+            <path d="M724 690 H756" stroke="#bf4520" stroke-width="1.6"/>
+            <path d="M752 686 L762 690 L752 694 Z" fill="#bf4520"/>
+            <text class="legend" x="772" y="694">Đơn được xác nhận</text>
+            <text class="legend" x="1240" y="694" text-anchor="end">Môi trường thanh toán mô phỏng.</text>
+          </svg>
+        </div>
+        <figcaption>
+          <p>Payment phát <code>payment.payment.succeeded.v1</code> khi xác minh được khoản thu. Event Commerce kiểm tra số tiền, loại tiền, hạn giữ vé và trạng thái của đơn cùng sự kiện.</p>
+          <p>Khi khớp, Event Commerce phát <code>event.order.payment-result.v1</code> với kết quả <code>APPLIED</code> và <code>event.order.confirmed.v1</code> để <a href="#phat-ve">phát hành vé</a>.</p>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="don-hang" aria-labelledby="don-hang-heading">
+      <header>
+        <div>
+          <p class="eyebrow">Biểu đồ trạng thái</p>
+          <h2 id="don-hang-heading">Trạng thái đơn hàng và lượt giữ vé</h2>
+        </div>
+        <a class="to-index" href="#tong-quan">Về mục lục ↑</a>
+      </header>
+      <figure>
+        <p class="scroll-hint">Cuộn ngang để xem toàn bộ sơ đồ.</p>
+        <div class="diagram-container" tabindex="0" role="region" aria-labelledby="don-hang-heading">
+          <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img"
+               aria-labelledby="don-hang-title don-hang-desc">
+            <title id="don-hang-title">Trạng thái đơn hàng và lượt giữ vé</title>
+            <desc id="don-hang-desc">Đơn chờ xác nhận giữ vé trong kho cho đến khi được xác nhận, hết hạn hoặc bị hủy, trong khi một lần thanh toán thất bại vẫn cho phép thử lại khi còn đủ điều kiện.</desc>
+            <defs>
+              <marker id="don-hang-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+              </marker>
+              <marker id="don-hang-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+              </marker>
+              <marker id="don-hang-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+              </marker>
+            </defs>
+            <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+            <line x1="66" y1="344" x2="224" y2="344" data-from="don-hang-start" data-to="don-hang-pending"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#don-hang-arrow)"/>
+            <path d="M344 232 V112 Q344 104 352 104 H456 Q464 104 464 112 V232" fill="none" data-from="don-hang-pending" data-to="don-hang-pending"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#don-hang-arrow)"/>
+            <path d="M584 288 H716 Q724 288 724 280 V152 Q724 144 732 144 H864" fill="none" data-from="don-hang-pending" data-to="don-hang-confirmed"
+                  stroke="#bf4520" stroke-width="1.6" marker-end="url(#don-hang-arrow-accent)"/>
+            <line x1="584" y1="344" x2="864" y2="344" data-from="don-hang-pending" data-to="don-hang-expired"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#don-hang-arrow)"/>
+            <path d="M584 400 H716 Q724 400 724 408 V536 Q724 544 732 544 H864" fill="none" data-from="don-hang-pending" data-to="don-hang-cancelled"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#don-hang-arrow)"/>
+
+            <rect x="112" y="320" width="64" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="144" y="332" text-anchor="middle">GIỮ VÉ</text>
+            <rect x="348" y="80" width="112" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="404" y="92" text-anchor="middle">THU TIỀN LỖI</text>
+            <rect x="758" y="120" width="80" height="16" fill="#f5f5f5"/>
+            <text class="edge key" x="798" y="132" text-anchor="middle">XÁC NHẬN</text>
+            <rect x="688" y="320" width="72" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="724" y="332" text-anchor="middle">HẾT HẠN</text>
+            <rect x="762" y="520" width="72" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="798" y="532" text-anchor="middle">HỦY ĐƠN</text>
+
+            <g id="don-hang-start">
+              <circle cx="60" cy="344" r="6" fill="#2d3142"/>
+            </g>
+            <g id="don-hang-pending">
+              <rect x="224" y="232" width="360" height="224" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="248" y="304">Chờ xác nhận</text>
+              <text class="tech" x="248" y="328">PENDING_PAYMENT</text>
+              <path class="rule" d="M248 344 H560"/>
+              <text class="tech" x="248" y="370">ACTIVE</text>
+              <text x="248" y="394">Vé đang giữ làm giảm số vé khả dụng</text>
+            </g>
+            <g id="don-hang-confirmed">
+              <rect x="864" y="64" width="336" height="160" rx="8" fill="#f1e7e4" stroke="#bf4520" stroke-width="1.6"/>
+              <text class="name" x="888" y="104">Đã xác nhận</text>
+              <text class="tech" x="888" y="128">CONFIRMED</text>
+              <path class="rule" d="M888 144 H1176"/>
+              <text class="tech" x="888" y="170">CONSUMED</text>
+              <text x="888" y="194">Chuyển phần vé đang giữ sang đã bán</text>
+            </g>
+            <g id="don-hang-expired">
+              <rect x="864" y="264" width="336" height="160" rx="8" fill="#efefef" stroke="#5a6580" stroke-width="1.2"/>
+              <text class="name" x="888" y="304">Hết hạn</text>
+              <text class="tech" x="888" y="328">EXPIRED</text>
+              <path class="rule" d="M888 344 H1176"/>
+              <text class="tech" x="888" y="370">EXPIRED</text>
+              <text x="888" y="394">Trả phần vé đang giữ về kho</text>
+            </g>
+            <g id="don-hang-cancelled">
+              <rect x="864" y="464" width="336" height="160" rx="8" fill="#efefef" stroke="#5a6580" stroke-width="1.2"/>
+              <text class="name" x="888" y="504">Đã hủy</text>
+              <text class="tech" x="888" y="528">CANCELLED</text>
+              <path class="rule" d="M888 544 H1176"/>
+              <text class="tech" x="888" y="570">RELEASED</text>
+              <text x="888" y="594">Giải phóng phần vé đang giữ</text>
+            </g>
+            <text class="role" x="404" y="550" text-anchor="middle">Số vé khả dụng</text>
+            <text x="404" y="578" text-anchor="middle">Hạn mức − số đang giữ − số đã bán</text>
+
+            <path class="rule" d="M40 660 H1240"/>
+            <path d="M40 690 H72" stroke="#4f5d75" stroke-width="1.6"/>
+            <path d="M68 686 L78 690 L68 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="88" y="694">Thay đổi trạng thái</text>
+            <path d="M304 690 H336" stroke="#bf4520" stroke-width="1.6"/>
+            <path d="M332 686 L342 690 L332 694 Z" fill="#bf4520"/>
+            <text class="legend" x="352" y="694">Ghi nhận đã bán</text>
+            <path d="M556 690 H588" stroke="#4f5d75" stroke-width="1.6" stroke-dasharray="5 4"/>
+            <path d="M584 686 L594 690 L584 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="604" y="694">Có thể thử lại khi đơn còn hạn</text>
+            <text class="legend" x="1240" y="694" text-anchor="end">Trong mỗi ô, trạng thái đơn nằm trên trạng thái giữ vé.</text>
+          </svg>
+        </div>
+        <figcaption>
+          <p>Đơn miễn phí cần khách xác nhận. Với đơn trả phí, Event Commerce đối chiếu khoản thu, thời hạn và trạng thái sự kiện trước khi chuyển vé <strong>từ đang giữ sang đã bán</strong>.</p>
+          <p>Khách có thể hủy đơn còn hạn khi trạng thái thanh toán cho phép. Nếu sự kiện bị hủy, hệ thống cũng trả phần vé đang giữ của các đơn chờ.</p>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="phat-ve" aria-labelledby="phat-ve-heading">
+      <header>
+        <div>
+          <p class="eyebrow">Biểu đồ tuần tự</p>
+          <h2 id="phat-ve-heading">Phát hành vé và gửi thư cho khách</h2>
+        </div>
+        <a class="to-index" href="#tong-quan">Về mục lục ↑</a>
+      </header>
+      <figure>
+        <p class="scroll-hint">Cuộn ngang để xem toàn bộ sơ đồ.</p>
+        <div class="diagram-container" tabindex="0" role="region" aria-labelledby="phat-ve-heading">
+          <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img"
+               aria-labelledby="phat-ve-title phat-ve-desc">
+            <title id="phat-ve-title">Phát hành vé và gửi thư cho khách</title>
+            <desc id="phat-ve-desc">Ticket Admission đối chiếu đơn đã xác nhận với Event Commerce, phát vé rồi báo cho Notification kiểm tra hiệu lực trước khi gửi thư.</desc>
+            <defs>
+              <marker id="phat-ve-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+              </marker>
+              <marker id="phat-ve-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+              </marker>
+              <marker id="phat-ve-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+              </marker>
+              <marker id="phat-ve-arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4f5d75" stroke-width="1.2"/>
+              </marker>
+            </defs>
+            <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+            <line x1="144" y1="124" x2="144" y2="636" stroke="#9096a4" stroke-width="1" stroke-dasharray="4 5"/>
+            <line x1="476" y1="124" x2="476" y2="636" stroke="#9096a4" stroke-width="1" stroke-dasharray="4 5"/>
+            <line x1="804" y1="124" x2="804" y2="636" stroke="#9096a4" stroke-width="1" stroke-dasharray="4 5"/>
+            <line x1="1136" y1="124" x2="1136" y2="636" stroke="#9096a4" stroke-width="1" stroke-dasharray="4 5"/>
+
+            <line x1="148" y1="168" x2="472" y2="168" data-from="phat-ve-commerce" data-to="phat-ve-admission"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#phat-ve-arrow-open)"/>
+            <path d="M480 212 H640 Q648 212 648 220 V228 Q648 236 640 236 H480" fill="none" data-from="phat-ve-admission" data-to="phat-ve-admission"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#phat-ve-arrow)"/>
+            <line x1="472" y1="268" x2="148" y2="268" data-from="phat-ve-admission" data-to="phat-ve-commerce"
+                  stroke="#2e5aa8" stroke-width="1.6" marker-end="url(#phat-ve-arrow-link)"/>
+            <line x1="148" y1="312" x2="472" y2="312" data-from="phat-ve-commerce" data-to="phat-ve-admission"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#phat-ve-arrow)"/>
+            <line x1="472" y1="360" x2="148" y2="360" data-from="phat-ve-admission" data-to="phat-ve-commerce"
+                  stroke="#2e5aa8" stroke-width="1.6" marker-end="url(#phat-ve-arrow-link)"/>
+            <line x1="148" y1="404" x2="472" y2="404" data-from="phat-ve-commerce" data-to="phat-ve-admission"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#phat-ve-arrow)"/>
+            <path d="M480 436 H640 Q648 436 648 444 V452 Q648 460 640 460 H480" fill="none" data-from="phat-ve-admission" data-to="phat-ve-admission"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#phat-ve-arrow)"/>
+            <line x1="480" y1="500" x2="800" y2="500" data-from="phat-ve-admission" data-to="phat-ve-notification"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#phat-ve-arrow-open)"/>
+            <line x1="800" y1="540" x2="480" y2="540" data-from="phat-ve-notification" data-to="phat-ve-admission"
+                  stroke="#2e5aa8" stroke-width="1.6" marker-end="url(#phat-ve-arrow-link)"/>
+            <line x1="480" y1="584" x2="800" y2="584" data-from="phat-ve-admission" data-to="phat-ve-notification"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#phat-ve-arrow)"/>
+            <line x1="808" y1="628" x2="1132" y2="628" data-from="phat-ve-notification" data-to="phat-ve-mailhog"
+                  stroke="#bf4520" stroke-width="1.6" marker-end="url(#phat-ve-arrow-accent)"/>
+
+            <rect x="254" y="144" width="112" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="310" y="156" text-anchor="middle">XÁC NHẬN ĐƠN</text>
+            <rect x="504" y="188" width="112" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="560" y="200" text-anchor="middle">GHI NHẬN ĐƠN</text>
+            <rect x="274" y="244" width="72" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="310" y="256" text-anchor="middle">ĐỌC ĐƠN</text>
+            <rect x="258" y="288" width="104" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="310" y="300" text-anchor="middle">CÁC DÒNG VÉ</text>
+            <rect x="258" y="336" width="104" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="310" y="348" text-anchor="middle">ĐỌC SỰ KIỆN</text>
+            <rect x="262" y="380" width="96" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="310" y="392" text-anchor="middle">TRẠNG THÁI</text>
+            <rect x="528" y="412" width="64" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="560" y="424" text-anchor="middle">TẠO VÉ</text>
+            <rect x="588" y="476" width="104" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="640" y="488" text-anchor="middle">VÉ SẴN SÀNG</text>
+            <rect x="588" y="516" width="104" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="640" y="528" text-anchor="middle">KIỂM TRA VÉ</text>
+            <rect x="584" y="560" width="112" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="640" y="572" text-anchor="middle">CÒN HIỆU LỰC</text>
+            <rect x="934" y="604" width="72" height="16" fill="#f5f5f5"/>
+            <text class="edge key" x="970" y="616" text-anchor="middle">GỬI THƯ</text>
+
+            <g id="phat-ve-commerce">
+              <rect x="40" y="44" width="208" height="80" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="144" y="78" text-anchor="middle">Event Commerce</text>
+              <text x="144" y="100" text-anchor="middle">Đơn hàng và sự kiện</text>
+            </g>
+            <rect x="140" y="164" width="8" height="16" fill="#e5e6e8" stroke="#4f5d75" stroke-width="0.8"/>
+            <rect x="140" y="264" width="8" height="144" fill="#e5e6e8" stroke="#4f5d75" stroke-width="0.8"/>
+            <g id="phat-ve-admission">
+              <rect x="372" y="44" width="208" height="80" rx="8" fill="#f1e7e4" stroke="#bf4520" stroke-width="1.6"/>
+              <text class="name" x="476" y="78" text-anchor="middle">Ticket Admission</text>
+              <text x="476" y="100" text-anchor="middle">Phát hành vé</text>
+            </g>
+            <rect x="472" y="164" width="8" height="80" fill="#e5e6e8" stroke="#4f5d75" stroke-width="0.8"/>
+            <rect x="472" y="264" width="8" height="240" fill="#e5e6e8" stroke="#4f5d75" stroke-width="0.8"/>
+            <rect x="472" y="536" width="8" height="52" fill="#e5e6e8" stroke="#4f5d75" stroke-width="0.8"/>
+            <g id="phat-ve-notification">
+              <rect x="700" y="44" width="208" height="80" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="804" y="78" text-anchor="middle">Notification</text>
+              <text x="804" y="100" text-anchor="middle">Thông báo vé</text>
+            </g>
+            <rect x="800" y="496" width="8" height="136" fill="#e5e6e8" stroke="#4f5d75" stroke-width="0.8"/>
+            <g id="phat-ve-mailhog">
+              <rect x="1032" y="44" width="208" height="80" rx="8" fill="#ebebec" stroke="#4f5d75" stroke-width="1.2"/>
+              <text class="name" x="1136" y="78" text-anchor="middle">MailHog</text>
+              <text x="1136" y="100" text-anchor="middle">Hộp thư thử nghiệm</text>
+            </g>
+            <rect x="1132" y="624" width="8" height="12" fill="#e5e6e8" stroke="#4f5d75" stroke-width="0.8"/>
+
+            <path class="rule" d="M40 660 H1240"/>
+            <path d="M40 690 H72" stroke="#4f5d75" stroke-width="1.6" stroke-dasharray="5 4"/>
+            <path d="M68 686 L78 690 L68 694" stroke="#4f5d75" stroke-width="1.6" fill="none"/>
+            <text class="legend" x="88" y="694">Sự kiện qua Kafka</text>
+            <path d="M308 690 H340" stroke="#2e5aa8" stroke-width="1.6"/>
+            <path d="M336 686 L346 690 L336 694 Z" fill="#2e5aa8"/>
+            <text class="legend" x="356" y="694">API nội bộ</text>
+            <path d="M500 690 H532" stroke="#4f5d75" stroke-width="1.6"/>
+            <path d="M528 686 L538 690 L528 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="548" y="694">Xử lý tại dịch vụ</text>
+            <path d="M744 690 H776" stroke="#4f5d75" stroke-width="1.6" stroke-dasharray="5 4"/>
+            <path d="M772 686 L782 690 L772 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="792" y="694">Phản hồi</text>
+            <path d="M968 690 H1000" stroke="#bf4520" stroke-width="1.6"/>
+            <path d="M996 686 L1006 690 L996 694 Z" fill="#bf4520"/>
+            <text class="legend" x="1016" y="694">Thư gửi qua SMTP</text>
+          </svg>
+        </div>
+        <figcaption>
+          <p>Ticket Admission nhận <code>event.order.confirmed.v1</code> và lưu yêu cầu phát vé. Mỗi vé gắn với đơn, dòng vé và vị trí trong dòng để tránh phát trùng khi xử lý lại.</p>
+          <p>Khi nhận <code>ticket.order.ready.v1</code>, Notification kiểm tra lại hiệu lực tại Ticket Admission. Thư dẫn khách đến trang đơn hàng để mở mã QR hoặc tải PDF.</p>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="soat-ve" aria-labelledby="soat-ve-heading">
+      <header>
+        <div>
+          <p class="eyebrow">Lưu đồ quyết định</p>
+          <h2 id="soat-ve-heading">Soát vé tại cổng sự kiện</h2>
+        </div>
+        <a class="to-index" href="#tong-quan">Về mục lục ↑</a>
+      </header>
+      <figure>
+        <p class="scroll-hint">Cuộn ngang để xem toàn bộ sơ đồ.</p>
+        <div class="diagram-container" tabindex="0" role="region" aria-labelledby="soat-ve-heading">
+          <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img"
+               aria-labelledby="soat-ve-title soat-ve-desc">
+            <title id="soat-ve-title">Soát vé tại cổng sự kiện</title>
+            <desc id="soat-ve-desc">Ticket Admission kiểm tra quyền nhân viên và mã yêu cầu trước khi đối chiếu vé với sự kiện, thời gian và trạng thái cổng để quyết định cho khách vào.</desc>
+            <defs>
+              <marker id="soat-ve-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+              </marker>
+              <marker id="soat-ve-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+              </marker>
+              <marker id="soat-ve-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+              </marker>
+            </defs>
+            <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+            <line x1="640" y1="116" x2="640" y2="156" data-from="soat-ve-start" data-to="soat-ve-auth"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#soat-ve-arrow)"/>
+            <line x1="488" y1="216" x2="336" y2="216" data-from="soat-ve-auth" data-to="soat-ve-forbid"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#soat-ve-arrow)"/>
+            <line x1="640" y1="276" x2="640" y2="332" data-from="soat-ve-auth" data-to="soat-ve-key"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#soat-ve-arrow)"/>
+            <line x1="488" y1="392" x2="336" y2="392" data-from="soat-ve-key" data-to="soat-ve-conflict"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#soat-ve-arrow)"/>
+            <line x1="792" y1="392" x2="944" y2="392" data-from="soat-ve-key" data-to="soat-ve-replay"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#soat-ve-arrow)"/>
+            <line x1="640" y1="452" x2="640" y2="508" data-from="soat-ve-key" data-to="soat-ve-ticket"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#soat-ve-arrow)"/>
+            <line x1="488" y1="568" x2="336" y2="568" data-from="soat-ve-ticket" data-to="soat-ve-deny"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#soat-ve-arrow)"/>
+            <line x1="792" y1="568" x2="944" y2="568" data-from="soat-ve-ticket" data-to="soat-ve-allow"
+                  stroke="#bf4520" stroke-width="1.6" marker-end="url(#soat-ve-arrow-accent)"/>
+
+            <rect x="384" y="192" width="56" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="412" y="204" text-anchor="middle">KHÔNG</text>
+            <rect x="648" y="296" width="32" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="664" y="308" text-anchor="middle">CÓ</text>
+            <rect x="352" y="368" width="120" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="412" y="380" text-anchor="middle">KHÁC NỘI DUNG</text>
+            <rect x="808" y="368" width="120" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="868" y="380" text-anchor="middle">CÙNG NỘI DUNG</text>
+            <rect x="648" y="472" width="64" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="680" y="484" text-anchor="middle">MÃ MỚI</text>
+            <rect x="384" y="544" width="56" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="412" y="556" text-anchor="middle">KHÔNG</text>
+            <rect x="852" y="544" width="32" height="16" fill="#f5f5f5"/>
+            <text class="edge key" x="868" y="556" text-anchor="middle">CÓ</text>
+
+            <g id="soat-ve-start">
+              <rect x="480" y="36" width="320" height="80" rx="20" fill="#e5e6e8" stroke="#5a6580" stroke-width="1.2"/>
+              <text class="name" x="640" y="70" text-anchor="middle">Nhân viên soát vé</text>
+              <text x="640" y="92" text-anchor="middle">Quét QR hoặc xác nhận thủ công</text>
+            </g>
+            <g id="soat-ve-auth">
+              <polygon points="640,156 792,216 640,276 488,216" fill="#ffffff" stroke="#2d3142" stroke-width="1.4" stroke-linejoin="round"/>
+              <text class="name" x="640" y="221" text-anchor="middle">Có quyền soát vé?</text>
+            </g>
+            <g id="soat-ve-key">
+              <polygon points="640,332 792,392 640,452 488,392" fill="#ffffff" stroke="#2d3142" stroke-width="1.4" stroke-linejoin="round"/>
+              <text class="name" x="640" y="386" text-anchor="middle">Mã yêu cầu</text>
+              <text x="640" y="408" text-anchor="middle">Đã dùng hay mới?</text>
+            </g>
+            <g id="soat-ve-ticket">
+              <polygon points="640,508 792,568 640,628 488,568" fill="#ffffff" stroke="#2d3142" stroke-width="1.4" stroke-linejoin="round"/>
+              <text class="name" x="640" y="562" text-anchor="middle">Được phép vào?</text>
+              <text x="640" y="584" text-anchor="middle">Kiểm tra vé và cổng</text>
+            </g>
+            <g id="soat-ve-forbid">
+              <rect x="40" y="172" width="296" height="88" rx="20" fill="#efefef" stroke="#5a6580" stroke-width="1.2"/>
+              <text class="name" x="188" y="210" text-anchor="middle">Từ chối thao tác</text>
+              <text x="188" y="232" text-anchor="middle">Kiểm tra tài khoản và phân công</text>
+            </g>
+            <g id="soat-ve-conflict">
+              <rect x="40" y="348" width="296" height="88" rx="20" fill="#efefef" stroke="#5a6580" stroke-width="1.2"/>
+              <text class="name" x="188" y="386" text-anchor="middle">Xung đột mã yêu cầu</text>
+              <text x="188" y="408" text-anchor="middle">409 IDEMPOTENCY_CONFLICT</text>
+            </g>
+            <g id="soat-ve-replay">
+              <rect x="944" y="348" width="296" height="88" rx="20" fill="#ebebec" stroke="#4f5d75" stroke-width="1.2"/>
+              <text class="name" x="1092" y="386" text-anchor="middle">Trả kết quả đã lưu</text>
+              <text x="1092" y="408" text-anchor="middle">Kể cả quyết định từ chối</text>
+            </g>
+            <g id="soat-ve-deny">
+              <rect x="40" y="524" width="296" height="88" rx="20" fill="#efefef" stroke="#5a6580" stroke-width="1.2"/>
+              <text class="name" x="188" y="562" text-anchor="middle">Từ chối cho vào</text>
+              <text x="188" y="584" text-anchor="middle">Lưu lý do, ví dụ ALREADY_USED</text>
+            </g>
+            <g id="soat-ve-allow">
+              <rect x="944" y="524" width="296" height="88" rx="20" fill="#f1e7e4" stroke="#bf4520" stroke-width="1.6"/>
+              <text class="name" x="1092" y="562" text-anchor="middle">Ghi nhận lượt vào</text>
+              <text x="1092" y="584" text-anchor="middle">ISSUED → CHECKED_IN</text>
+            </g>
+            <text class="role" x="944" y="190">Khi gửi lại yêu cầu</text>
+            <text x="944" y="218">Mã yêu cầu gắn với nhân viên. Hệ thống so sánh</text>
+            <text x="944" y="240">sự kiện, cách soát vé và dữ liệu đã nhập.</text>
+
+            <path class="rule" d="M40 660 H1240"/>
+            <path d="M40 690 H72" stroke="#4f5d75" stroke-width="1.6"/>
+            <path d="M68 686 L78 690 L68 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="88" y="694">Kiểm tra hoặc trả kết quả</text>
+            <path d="M336 690 H368" stroke="#bf4520" stroke-width="1.6"/>
+            <path d="M364 686 L374 690 L364 694 Z" fill="#bf4520"/>
+            <text class="legend" x="384" y="694">Cho phép vào cổng</text>
+            <text class="legend" x="1240" y="694" text-anchor="end">Một lượt quét mới với vé đã dùng sẽ trả về ALREADY_USED.</text>
+          </svg>
+        </div>
+        <figcaption>
+          <p>Nhân viên cần tài khoản hoạt động, email đã xác thực và quyền soát vé tại sự kiện. <strong>Tra cứu</strong> chỉ hiển thị thông tin. Quét QR hoặc xác nhận thủ công mới ghi nhận lượt vào.</p>
+          <p>Cổng phải mở, vé phải đúng sự kiện và còn hiệu lực. Hệ thống nhận vé từ <strong>hai giờ trước giờ bắt đầu</strong> đến trước giờ kết thúc khi sự kiện ở trạng thái <code>PUBLISHED</code> hoặc <code>ONGOING</code>.</p>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="huy-su-kien" aria-labelledby="huy-su-kien-heading">
+      <header>
+        <div>
+          <p class="eyebrow">Lưu đồ xử lý</p>
+          <h2 id="huy-su-kien-heading">Hủy sự kiện và khóa cổng soát vé</h2>
+        </div>
+        <a class="to-index" href="#tong-quan">Về mục lục ↑</a>
+      </header>
+      <figure>
+        <p class="scroll-hint">Cuộn ngang để xem toàn bộ sơ đồ.</p>
+        <div class="diagram-container" tabindex="0" role="region" aria-labelledby="huy-su-kien-heading">
+          <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img"
+               aria-labelledby="huy-su-kien-title huy-su-kien-desc">
+            <title id="huy-su-kien-title">Hủy sự kiện và khóa cổng soát vé</title>
+            <desc id="huy-su-kien-desc">Event Commerce dừng bán và yêu cầu Ticket Admission khóa cổng trước khi chốt trạng thái hủy và báo cho Payment rà soát các khoản đã thu.</desc>
+            <defs>
+              <marker id="huy-su-kien-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+              </marker>
+              <marker id="huy-su-kien-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+              </marker>
+              <marker id="huy-su-kien-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+              </marker>
+              <marker id="huy-su-kien-arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4f5d75" stroke-width="1.2"/>
+              </marker>
+            </defs>
+            <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+            <line x1="328" y1="104" x2="496" y2="104" data-from="huy-su-kien-request" data-to="huy-su-kien-stop"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#huy-su-kien-arrow)"/>
+            <line x1="784" y1="104" x2="952" y2="104" data-from="huy-su-kien-stop" data-to="huy-su-kien-freeze"
+                  stroke="#2e5aa8" stroke-width="1.6" marker-end="url(#huy-su-kien-arrow-link)"/>
+            <line x1="1096" y1="184" x2="1096" y2="284" data-from="huy-su-kien-freeze" data-to="huy-su-kien-ack"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#huy-su-kien-arrow)"/>
+            <line x1="952" y1="348" x2="784" y2="348" data-from="huy-su-kien-ack" data-to="huy-su-kien-retry"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#huy-su-kien-arrow)"/>
+            <path d="M640 292 V240 Q640 232 648 232 H860 Q868 232 868 224 V152 Q868 144 876 144 H952" fill="none" data-from="huy-su-kien-retry" data-to="huy-su-kien-freeze"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#huy-su-kien-arrow)"/>
+            <line x1="1096" y1="412" x2="1096" y2="488" data-from="huy-su-kien-ack" data-to="huy-su-kien-cancel"
+                  stroke="#bf4520" stroke-width="1.6" marker-end="url(#huy-su-kien-arrow-accent)"/>
+            <line x1="952" y1="544" x2="784" y2="544" data-from="huy-su-kien-cancel" data-to="huy-su-kien-flag"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#huy-su-kien-arrow)"/>
+            <line x1="496" y1="544" x2="328" y2="544" data-from="huy-su-kien-flag" data-to="huy-su-kien-review"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#huy-su-kien-arrow-open)"/>
+
+            <rect x="380" y="80" width="64" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="412" y="92" text-anchor="middle">HỢP LỆ</text>
+            <rect x="824" y="80" width="88" height="16" fill="#f5f5f5"/>
+            <text class="edge http" x="868" y="92" text-anchor="middle">KHÓA CỔNG</text>
+            <rect x="844" y="324" width="48" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="868" y="336" text-anchor="middle">CHƯA</text>
+            <rect x="716" y="208" width="72" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="752" y="220" text-anchor="middle">THỬ LẠI</text>
+            <rect x="1104" y="442" width="40" height="16" fill="#f5f5f5"/>
+            <text class="edge key" x="1124" y="454" text-anchor="middle">RỒI</text>
+            <rect x="804" y="520" width="128" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="868" y="532" text-anchor="middle">CÙNG GIAO DỊCH</text>
+            <rect x="348" y="520" width="128" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="412" y="532" text-anchor="middle">SỰ KIỆN ĐÃ HỦY</text>
+
+            <g id="huy-su-kien-request">
+              <rect x="40" y="48" width="288" height="112" rx="20" fill="#e5e6e8" stroke="#5a6580" stroke-width="1.2"/>
+              <text class="name" x="184" y="87" text-anchor="middle">Yêu cầu hủy sự kiện</text>
+              <text x="184" y="109" text-anchor="middle">Kiểm tra quyền và lý do</text>
+              <text x="184" y="131" text-anchor="middle">Kiểm tra phiên bản của sự kiện</text>
+            </g>
+            <g id="huy-su-kien-stop">
+              <rect x="496" y="48" width="288" height="112" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="640" y="87" text-anchor="middle">Dừng bán</text>
+              <text x="640" y="109" text-anchor="middle">Event Commerce lưu yêu cầu</text>
+              <text x="640" y="131" text-anchor="middle">Hủy đơn chờ và trả vé về kho</text>
+            </g>
+            <g id="huy-su-kien-freeze">
+              <rect x="952" y="64" width="288" height="120" rx="8" fill="#f1e7e4" stroke="#bf4520" stroke-width="1.6"/>
+              <text class="name" x="1096" y="107" text-anchor="middle">Khóa cổng soát vé</text>
+              <text x="1096" y="129" text-anchor="middle">Ticket Admission dừng phát vé</text>
+              <text x="1096" y="151" text-anchor="middle">Vô hiệu hóa vé chưa sử dụng</text>
+            </g>
+            <g id="huy-su-kien-ack">
+              <polygon points="1096,284 1240,348 1096,412 952,348" fill="#ffffff" stroke="#2d3142" stroke-width="1.4" stroke-linejoin="round"/>
+              <text class="name" x="1096" y="353" text-anchor="middle">Đã khóa cổng?</text>
+            </g>
+            <g id="huy-su-kien-retry">
+              <rect x="496" y="292" width="288" height="112" rx="8" fill="#efefef" stroke="#5a6580" stroke-width="1.2"/>
+              <text class="name" x="640" y="331" text-anchor="middle">Giữ yêu cầu hủy</text>
+              <text class="tech" x="640" y="353" text-anchor="middle">503 CANCELLATION_PENDING</text>
+              <text x="640" y="375" text-anchor="middle">Hệ thống tiếp tục dừng bán</text>
+            </g>
+            <g id="huy-su-kien-cancel">
+              <rect x="952" y="488" width="288" height="112" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="1096" y="527" text-anchor="middle">Chốt trạng thái hủy</text>
+              <text class="tech" x="1096" y="549" text-anchor="middle">CANCELLED</text>
+              <text x="1096" y="571" text-anchor="middle">Event Commerce bỏ cờ chờ hủy</text>
+            </g>
+            <g id="huy-su-kien-flag">
+              <rect x="496" y="488" width="288" height="112" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="640" y="527" text-anchor="middle">Đánh dấu khoản đã thu</text>
+              <text class="tech" x="640" y="549" text-anchor="middle">EXCEPTION</text>
+              <text x="640" y="571" text-anchor="middle">Áp dụng cho đơn trả phí đã xác nhận</text>
+            </g>
+            <g id="huy-su-kien-review">
+              <rect x="40" y="488" width="288" height="112" rx="20" fill="#ebebec" stroke="#4f5d75" stroke-width="1.2"/>
+              <text class="name" x="184" y="527" text-anchor="middle">Rà soát giao dịch</text>
+              <text x="184" y="549" text-anchor="middle">Payment mở hồ sơ xử lý</text>
+              <text x="184" y="571" text-anchor="middle">cho khoản thu thành công</text>
+            </g>
+            <text class="role" x="40" y="300">Trạng thái vé khi cổng bị khóa</text>
+            <text x="40" y="332">Vé chưa dùng chuyển từ ISSUED sang VOIDED.</text>
+            <text x="40" y="356">Vé đã dùng giữ trạng thái CHECKED_IN.</text>
+            <text x="40" y="380">Yêu cầu phát vé đang chờ chuyển sang CANCELLED.</text>
+
+            <path class="rule" d="M40 660 H1240"/>
+            <path d="M40 690 H72" stroke="#4f5d75" stroke-width="1.6"/>
+            <path d="M68 686 L78 690 L68 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="88" y="694">Xử lý nghiệp vụ</text>
+            <path d="M256 690 H288" stroke="#2e5aa8" stroke-width="1.6"/>
+            <path d="M284 686 L294 690 L284 694 Z" fill="#2e5aa8"/>
+            <text class="legend" x="304" y="694">API nội bộ</text>
+            <path d="M444 690 H476" stroke="#4f5d75" stroke-width="1.6" stroke-dasharray="5 4"/>
+            <path d="M472 686 L482 690 L472 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="492" y="694">Tự động thử lại</text>
+            <path d="M680 690 H712" stroke="#bf4520" stroke-width="1.6"/>
+            <path d="M708 686 L718 690 L708 694 Z" fill="#bf4520"/>
+            <text class="legend" x="728" y="694">Xác nhận khóa cổng</text>
+            <path d="M992 690 H1024" stroke="#4f5d75" stroke-width="1.6" stroke-dasharray="5 4"/>
+            <path d="M1020 686 L1030 690 L1020 694" stroke="#4f5d75" stroke-width="1.6" fill="none"/>
+            <text class="legend" x="1040" y="694">Sự kiện qua Kafka</text>
+          </svg>
+        </div>
+        <figcaption>
+          <p>Ban tổ chức có quyền hoặc quản trị viên gửi lý do hủy. Event Commerce đặt <code>cancellation_pending</code>, hủy các đơn đang chờ thanh toán và trả vé đang giữ về kho.</p>
+          <p>Khi sự kiện chuyển sang <code>CANCELLED</code>, các đơn đã xác nhận và thu tiền thành công chuyển trạng thái thanh toán sang <code>EXCEPTION</code>. Payment nhận <code>event.event.cancelled.v1</code> để mở hồ sơ xử lý.</p>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="doi-soat" aria-labelledby="doi-soat-heading">
+      <header>
+        <div>
+          <p class="eyebrow">Biểu đồ trạng thái</p>
+          <h2 id="doi-soat-heading">Đối soát và xác minh khoản chi</h2>
+        </div>
+        <a class="to-index" href="#tong-quan">Về mục lục ↑</a>
+      </header>
+      <figure>
+        <p class="scroll-hint">Cuộn ngang để xem toàn bộ sơ đồ.</p>
+        <div class="diagram-container" tabindex="0" role="region" aria-labelledby="doi-soat-heading">
+          <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img"
+               aria-labelledby="doi-soat-title doi-soat-desc">
+            <title id="doi-soat-title">Đối soát và xác minh khoản chi</title>
+            <desc id="doi-soat-desc">Finance lưu bằng chứng chi trả trước khi yêu cầu Payment xác minh và có thể phục hồi từ quyết định đã lưu nếu quá trình xác minh bị gián đoạn.</desc>
+            <defs>
+              <marker id="doi-soat-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+              </marker>
+              <marker id="doi-soat-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+              </marker>
+              <marker id="doi-soat-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+              </marker>
+            </defs>
+            <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+            <text class="role" x="40" y="104">Xác nhận chưa chi tiền</text>
+            <text x="40" y="130">Có thể bắt đầu lại sau khi kiểm tra</text>
+            <text x="40" y="152">giao dịch và tài khoản thụ hưởng.</text>
+            <rect x="40" y="460" width="796" height="164" rx="8" fill="rgba(45,49,66,0.025)" stroke="rgba(45,49,66,0.13)"/>
+            <text class="band-title" x="60" y="486">XÁC MINH GIAO DỊCH</text>
+
+            <line x1="256" y1="328" x2="368" y2="328" data-from="doi-soat-pending" data-to="doi-soat-processing"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#doi-soat-arrow)"/>
+            <line x1="584" y1="328" x2="696" y2="328" data-from="doi-soat-processing" data-to="doi-soat-proof"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#doi-soat-arrow)"/>
+            <line x1="912" y1="328" x2="1024" y2="328" data-from="doi-soat-proof" data-to="doi-soat-verify"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#doi-soat-arrow)"/>
+            <line x1="440" y1="272" x2="440" y2="172" data-from="doi-soat-processing" data-to="doi-soat-retry"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#doi-soat-arrow)"/>
+            <line x1="512" y1="172" x2="512" y2="272" data-from="doi-soat-retry" data-to="doi-soat-processing"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#doi-soat-arrow)"/>
+            <line x1="1132" y1="384" x2="1132" y2="496" data-from="doi-soat-verify" data-to="doi-soat-settled"
+                  stroke="#4f5d75" stroke-width="1.6" marker-end="url(#doi-soat-arrow)"/>
+            <path d="M1132 272 V136 Q1132 128 1124 128 H812 Q804 128 804 136 V272" fill="none" data-from="doi-soat-verify" data-to="doi-soat-proof"
+                  stroke="#4f5d75" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#doi-soat-arrow)"/>
+
+            <rect x="276" y="304" width="72" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="312" y="316" text-anchor="middle">BẮT ĐẦU</text>
+            <rect x="596" y="304" width="88" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="640" y="316" text-anchor="middle">LƯU HỒ SƠ</text>
+            <rect x="924" y="304" width="88" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="968" y="316" text-anchor="middle">ĐỐI CHIẾU</text>
+            <rect x="352" y="216" width="80" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="392" y="228" text-anchor="middle">CHƯA TRẢ</text>
+            <rect x="520" y="216" width="72" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="556" y="228" text-anchor="middle">LÀM LẠI</text>
+            <rect x="1076" y="432" width="48" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="1100" y="444" text-anchor="middle">KHỚP</text>
+            <rect x="932" y="104" width="72" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="968" y="116" text-anchor="middle">THỬ LẠI</text>
+
+            <g id="doi-soat-pending">
+              <rect x="40" y="272" width="216" height="112" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="148" y="311" text-anchor="middle">Chờ xử lý</text>
+              <text class="tech" x="148" y="333" text-anchor="middle">PENDING</text>
+              <text x="148" y="355" text-anchor="middle">Đã lưu yêu cầu đối soát</text>
+            </g>
+            <g id="doi-soat-processing">
+              <rect x="368" y="272" width="216" height="112" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="476" y="311" text-anchor="middle">Đang xử lý</text>
+              <text class="tech" x="476" y="333" text-anchor="middle">PROCESSING</text>
+              <text x="476" y="355" text-anchor="middle">Chưa lưu quyết định chi</text>
+            </g>
+            <g id="doi-soat-proof">
+              <rect x="696" y="272" width="216" height="112" rx="8" fill="#f1e7e4" stroke="#bf4520" stroke-width="1.6"/>
+              <text class="name" x="804" y="311" text-anchor="middle">Chờ xác minh</text>
+              <text class="tech" x="804" y="333" text-anchor="middle">PROCESSING · UNKNOWN</text>
+              <text x="804" y="355" text-anchor="middle">Đã lưu bằng chứng</text>
+            </g>
+            <g id="doi-soat-verify">
+              <rect x="1024" y="272" width="216" height="112" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="name" x="1132" y="311" text-anchor="middle">Xác minh khoản chi</text>
+              <text x="1132" y="333" text-anchor="middle">Payment</text>
+              <text x="1132" y="355" text-anchor="middle">Kiểm tra dữ liệu giao dịch</text>
+            </g>
+            <g id="doi-soat-retry">
+              <rect x="368" y="76" width="216" height="96" rx="8" fill="#efefef" stroke="#5a6580" stroke-width="1.2"/>
+              <text class="name" x="476" y="107" text-anchor="middle">Chưa chi trả</text>
+              <text class="tech" x="476" y="129" text-anchor="middle">FAILED · NOT_PAID</text>
+              <text x="476" y="151" text-anchor="middle">Cho phép xử lý lại</text>
+            </g>
+            <g id="doi-soat-settled">
+              <rect x="1024" y="496" width="216" height="96" rx="8" fill="#f1e7e4" stroke="#bf4520" stroke-width="1.6"/>
+              <text class="name" x="1132" y="527" text-anchor="middle">Đã đối soát</text>
+              <text class="tech" x="1132" y="549" text-anchor="middle">SETTLED</text>
+              <text x="1132" y="571" text-anchor="middle">Đã lưu xác nhận</text>
+            </g>
+            <text class="role" x="68" y="526">Chưa rõ kết quả chuyển tiền</text>
+            <text x="68" y="552">Finance giữ trạng thái PROCESSING và đánh dấu khoản chi là UNKNOWN.</text>
+            <text x="68" y="576">Quản trị viên xác minh giao dịch trước khi ghi nhận kết quả.</text>
+
+            <path class="rule" d="M40 660 H1240"/>
+            <path d="M40 690 H72" stroke="#4f5d75" stroke-width="1.6"/>
+            <path d="M68 686 L78 690 L68 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="88" y="694">Tiến trình đối soát</text>
+            <path d="M340 690 H372" stroke="#4f5d75" stroke-width="1.6" stroke-dasharray="5 4"/>
+            <path d="M368 686 L378 690 L368 694 Z" fill="#4f5d75"/>
+            <text class="legend" x="388" y="694">Thử lại trên cùng đợt đối soát</text>
+            <text class="legend" x="1240" y="694" text-anchor="end">Mã phía dưới mô tả trạng thái đợt đối soát và trạng thái chuyển tiền.</text>
+          </svg>
+        </div>
+        <figcaption>
+          <p>Sau khi sự kiện kết thúc, Finance đối chiếu giao dịch và tài khoản nhận. Quản trị viên ghi <code>PAID</code> kèm mã tham chiếu khi có tiền phải chi, hoặc <code>NO_TRANSFER</code> nếu số tiền bằng không.</p>
+          <p>Khi đã có quyết định nhưng việc xác minh bị gián đoạn, <strong>SettlementRecovery</strong> dùng lại bằng chứng đã lưu. Để đánh dấu thất bại, quản trị viên phải xác nhận chưa chi tiền và chưa lưu quyết định.</p>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="du-lieu" aria-labelledby="du-lieu-heading">
+      <header>
+        <div>
+          <p class="eyebrow">Sơ đồ thực thể và quan hệ</p>
+          <h2 id="du-lieu-heading">Dữ liệu sự kiện, đơn hàng và lượt giữ vé</h2>
+        </div>
+        <a class="to-index" href="#tong-quan">Về mục lục ↑</a>
+      </header>
+      <figure>
+        <p class="scroll-hint">Cuộn ngang để xem toàn bộ sơ đồ.</p>
+        <div class="diagram-container" tabindex="0" role="region" aria-labelledby="du-lieu-heading">
+          <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img"
+               aria-labelledby="du-lieu-title du-lieu-desc">
+            <title id="du-lieu-title">Dữ liệu sự kiện, đơn hàng và lượt giữ vé</title>
+            <desc id="du-lieu-desc">Trong schema event_commerce, đơn hàng và lượt giữ vé cùng dùng một mã, còn các dòng chi tiết lưu lại hạng vé, giá và số lượng tại thời điểm đặt.</desc>
+            <defs>
+              <marker id="du-lieu-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+              </marker>
+              <marker id="du-lieu-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+              </marker>
+              <marker id="du-lieu-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+              </marker>
+            </defs>
+            <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+            <g data-from="du-lieu-orders" data-to="du-lieu-events" fill="none" stroke="#4f5d75" stroke-width="1.5" stroke-linejoin="round">
+              <path d="M344 192 H488"/>
+              <path d="M476 184 v16 M344 184 l16 8 L344 200"/>
+            </g>
+            <g data-from="du-lieu-events" data-to="du-lieu-inventory_allocations" fill="none" stroke="#4f5d75" stroke-width="1.5" stroke-linejoin="round">
+              <path d="M792 192 H936"/>
+              <path d="M804 184 v16 M936 184 l-16 8 L936 200"/>
+            </g>
+            <g data-from="du-lieu-orders" data-to="du-lieu-order_items" fill="none" stroke="#4f5d75" stroke-width="1.5" stroke-linejoin="round">
+              <path d="M192 316 V412"/>
+              <path d="M184 328 h16 M184 412 l8 -16 l8 16"/>
+            </g>
+            <g data-from="du-lieu-events" data-to="du-lieu-ticket_types" fill="none" stroke="#4f5d75" stroke-width="1.5" stroke-linejoin="round">
+              <path d="M640 296 V412"/>
+              <path d="M632 308 h16 M632 412 l8 -16 l8 16"/>
+            </g>
+            <g data-from="du-lieu-inventory_allocations" data-to="du-lieu-allocation_lines" fill="none" stroke="#4f5d75" stroke-width="1.5" stroke-linejoin="round">
+              <path d="M1088 276 V412"/>
+              <path d="M1080 288 h16 M1080 412 l8 -16 l8 16"/>
+            </g>
+            <g data-from="du-lieu-order_items" data-to="du-lieu-ticket_types" fill="none" stroke="#4f5d75" stroke-width="1.5" stroke-linejoin="round">
+              <path d="M344 512 H488" stroke-dasharray="5 4"/>
+              <path d="M476 504 v16 M344 504 l16 8 L344 520"/>
+            </g>
+            <g data-from="du-lieu-ticket_types" data-to="du-lieu-allocation_lines" fill="none" stroke="#4f5d75" stroke-width="1.5" stroke-linejoin="round">
+              <path d="M792 512 H936"/>
+              <path d="M804 504 v16 M936 504 l-16 8 L936 520"/>
+            </g>
+            <g data-from="du-lieu-orders" data-to="du-lieu-inventory_allocations" fill="none" stroke="#4f5d75" stroke-width="1.5" stroke-linejoin="round">
+              <path d="M192 92 V56 Q192 48 200 48 H1080 Q1088 48 1088 56 V92" stroke-dasharray="5 4"/>
+              <path d="M184 80 h16 M1080 80 h16"/>
+            </g>
+
+            <rect x="580" y="24" width="120" height="16" fill="#f5f5f5"/>
+            <text class="edge" x="640" y="36" text-anchor="middle">DÙNG CHUNG MÃ</text>
+
+            <g id="du-lieu-orders">
+              <rect x="40" y="92" width="304" height="224" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="band-title" x="60" y="116">ĐƠN HÀNG</text>
+              <text class="name" x="60" y="140">orders</text>
+              <path class="rule" d="M40 156 H344"/>
+              <text class="tech" x="60" y="178">#</text>
+              <text class="tech" x="92" y="178">id</text>
+              <text class="tech" x="60" y="198">→</text>
+              <text class="tech" x="92" y="198">event_id</text>
+              <text class="tech" x="92" y="218">customer_id</text>
+              <text class="tech" x="92" y="238">status</text>
+              <text class="tech" x="92" y="258">total_vnd</text>
+              <text class="tech" x="92" y="278">expires_at</text>
+              <text class="tech" x="92" y="298">commission_snapshot</text>
+            </g>
+            <g id="du-lieu-events">
+              <rect x="488" y="92" width="304" height="204" rx="8" fill="#f1e7e4" stroke="#bf4520" stroke-width="1.6"/>
+              <text class="band-title" x="508" y="116">SỰ KIỆN</text>
+              <text class="name" x="508" y="140">events</text>
+              <path class="rule" d="M488 156 H792"/>
+              <text class="tech" x="508" y="178">#</text>
+              <text class="tech" x="540" y="178">id</text>
+              <text class="tech" x="540" y="198">organization_id</text>
+              <text class="tech" x="540" y="218">name</text>
+              <text class="tech" x="540" y="238">status</text>
+              <text class="tech" x="540" y="258">start_at</text>
+              <text class="tech" x="540" y="278">end_at</text>
+            </g>
+            <g id="du-lieu-inventory_allocations">
+              <rect x="936" y="92" width="304" height="184" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="band-title" x="956" y="116">LƯỢT GIỮ VÉ</text>
+              <text class="name" x="956" y="140">inventory_allocations</text>
+              <path class="rule" d="M936 156 H1240"/>
+              <text class="tech" x="956" y="178">#</text>
+              <text class="tech" x="988" y="178">id</text>
+              <text class="tech" x="956" y="198">→</text>
+              <text class="tech" x="988" y="198">event_id</text>
+              <text class="tech" x="988" y="218">state</text>
+              <text class="tech" x="988" y="238">expires_at</text>
+              <text class="tech" x="988" y="258">created_at</text>
+            </g>
+            <g id="du-lieu-order_items">
+              <rect x="40" y="412" width="304" height="204" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="band-title" x="60" y="436">DÒNG ĐƠN HÀNG</text>
+              <text class="name" x="60" y="460">order_items</text>
+              <path class="rule" d="M40 476 H344"/>
+              <text class="tech" x="60" y="498">#</text>
+              <text class="tech" x="92" y="498">id</text>
+              <text class="tech" x="60" y="518">→</text>
+              <text class="tech" x="92" y="518">order_id</text>
+              <text class="tech" x="92" y="538">ticket_type_id</text>
+              <text class="tech" x="92" y="558">name</text>
+              <text class="tech" x="92" y="578">quantity</text>
+              <text class="tech" x="92" y="598">unit_price</text>
+            </g>
+            <g id="du-lieu-ticket_types">
+              <rect x="488" y="412" width="304" height="224" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="band-title" x="508" y="436">HẠNG VÉ</text>
+              <text class="name" x="508" y="460">ticket_types</text>
+              <path class="rule" d="M488 476 H792"/>
+              <text class="tech" x="508" y="498">#</text>
+              <text class="tech" x="540" y="498">id</text>
+              <text class="tech" x="508" y="518">→</text>
+              <text class="tech" x="540" y="518">event_id</text>
+              <text class="tech" x="540" y="538">name</text>
+              <text class="tech" x="540" y="558">price</text>
+              <text class="tech" x="540" y="578">quota</text>
+              <text class="tech" x="540" y="598">reserved</text>
+              <text class="tech" x="540" y="618">sold</text>
+            </g>
+            <g id="du-lieu-allocation_lines">
+              <rect x="936" y="412" width="304" height="164" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1.2"/>
+              <text class="band-title" x="956" y="436">CHI TIẾT GIỮ VÉ</text>
+              <text class="name" x="956" y="460">allocation_lines</text>
+              <path class="rule" d="M936 476 H1240"/>
+              <text class="tech" x="956" y="498">#→</text>
+              <text class="tech" x="988" y="498">allocation_id</text>
+              <text class="tech" x="956" y="518">#→</text>
+              <text class="tech" x="988" y="518">ticket_type_id</text>
+              <text class="tech" x="988" y="538">quantity</text>
+              <text class="tech" x="988" y="558">price_snapshot</text>
+            </g>
+
+            <path class="rule" d="M40 660 H1240"/>
+            <text class="legend" x="40" y="694">#  Khóa chính</text>
+            <text class="legend" x="188" y="694">→  Khóa ngoại</text>
+            <path d="M356 690 h36" fill="none" stroke="#4f5d75" stroke-width="1.5"/>
+            <text class="legend" x="404" y="694">Ràng buộc khóa ngoại</text>
+            <path d="M604 690 h36" stroke="#4f5d75" stroke-width="1.5" stroke-dasharray="5 4"/>
+            <text class="legend" x="652" y="694">Liên kết do dịch vụ quản lý</text>
+            <path d="M896 690 h36 M920 682 v16 M1064 690 h36 M1100 682 l-16 8 l16 8" stroke="#4f5d75" stroke-width="1.5" fill="none"/>
+            <text class="legend" x="944" y="694">Một bản ghi</text>
+            <text class="legend" x="1112" y="694">Nhiều bản ghi</text>
+          </svg>
+        </div>
+        <figcaption>
+          <p>Event Commerce dùng <strong>cùng một mã</strong> cho <code>orders.id</code> và <code>inventory_allocations.id</code>. Dịch vụ liên kết dòng đơn với hạng vé qua <code>order_items.ticket_type_id</code>.</p>
+          <p>Trong <code>allocation_lines</code>, cặp <code>allocation_id</code> và <code>ticket_type_id</code> là <strong>khóa chính ghép</strong>. Mỗi trường đồng thời là khóa ngoại. Sơ đồ hiển thị các trường chính của schema <code>event_commerce</code>.</p>
+        </figcaption>
+      </figure>
+    </section>
+  </main>
+</body>
+</html>

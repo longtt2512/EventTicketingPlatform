@@ -35,12 +35,12 @@ K ->> C : payment.payment.succeeded.v1
 C -> C : Kiểm tra phiên bản hợp đồng
 group OrderService.apply trong giao dịch Commerce
   C -> B : Khóa sự kiện rồi đơn\nGhi inbox theo eventId
-  alt Thông điệp trùng
-    C -> C : Giữ kết quả cũ
-  else Thiếu claim khớp với đơn
+  alt Mã bản tin đã có trong inbox
+    C -> C : Giữ kết quả cũ, commit
+  else Bản tin mới nhưng mã lần thử không khớp đơn
     C -> B : Rollback
     note over C,B : Listener chưa ACK
-  else Thông điệp mới, claim hợp lệ
+  else Bản tin mới và mã lần thử hợp lệ
     C -> C : Xử lý hết hạn nếu cần,\ntra kết quả theo paymentId
     opt Chưa xử lý khoản thu này
       C -> C : Đối chiếu tiền, đơn và hạn\nGhi claim SUCCESS

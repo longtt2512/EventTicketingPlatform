@@ -2,7 +2,7 @@
 !include state-theme.iuml
 skinparam ranksep 50
 skinparam nodesep 40
-state "<b>01  PHÁT HÀNH THEO ĐƠN</b>" as OB #F5F8FC {
+state "<b>Yêu cầu phát hành của đơn</b>" as OB #F5F8FC {
   state "<b>PENDING</b>\nChờ phát hành" as P #FFE3A0
   state "<b>READY</b>\nĐã tạo đủ vé" as R #BFE3A3
   state "<b>CANCELLED</b>\nDừng phát hành" as C #F6ABAA
@@ -10,18 +10,17 @@ state "<b>01  PHÁT HÀNH THEO ĐƠN</b>" as OB #F5F8FC {
   P -down-> R : Tạo đủ vé
   P -down-> C : Cổng FROZEN
 }
-state "<b>02  TRẠNG THÁI TỪNG VÉ</b>" as TK #F0F9F7 {
+state "<b>Từng vé đã phát</b>" as TK #F0F9F7 {
   state "<b>ISSUED</b>\nVé chưa dùng" as I #9FE1EA
   state "<b>CHECKED_IN</b>\nĐã vào cửa" as CI #BFE3A3
   state "<b>VOIDED</b>\nVé bị vô hiệu" as V #F6ABAA
   [*] -down-> I
-  I -down-> CI : Check-in hợp lệ
+  I -down-> CI : Soát vé hợp lệ
   I -down-> V : Hủy sự kiện
 }
 OB -[hidden]right-> TK
 legend bottom
-Mỗi vé được tạo ở ISSUED trước khi nghĩa vụ phát hành thành READY.
-Khi lỗi, hệ thống giữ PENDING để thử lại. Mỗi vé chỉ được vào cửa một lần.
-Vé CHECKED_IN giữ nguyên lịch sử khi hủy sự kiện.
+Đơn tại Commerce vẫn ở trạng thái CONFIRMED trong lúc chờ phát vé.
+Khi sự kiện bị hủy, vé đã vào cửa giữ nguyên trạng thái CHECKED_IN.
 endlegend
 @enduml
