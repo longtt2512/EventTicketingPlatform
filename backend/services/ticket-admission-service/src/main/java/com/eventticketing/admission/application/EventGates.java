@@ -57,7 +57,16 @@ public class EventGates {
     var voided = db.queryForList("update ticket_admission.tickets set status='VOIDED',version=version+1 where event_id=? and status='ISSUED' returning id", UUID.class, event);
     voided.forEach(id -> facts.ticket(id, "ticket.ticket.voided.v1"));
     db.update("update ticket_admission.issuance_obligations set state='CANCELLED',completed_at=clock_timestamp() where event_id=? and state='PENDING'", event);
-    for (var r : db.queryForList("select order_id,customer_id from ticket_admission.issuance_obligations where event_id=?", event))
-      facts.emit((UUID) r.get("order_id"), "ticket.order.cancelled.v1", Map.of("orderId", r.get("order_id"), "customerId", r.get("customer_id"), "eventId", event));
+    for (var row : db.queryForList("""
+        select i.order_id, i.customer_id,
+               coalesce(nullif(i.snapshot->>'eventName',''), g.snapshot->>'name', '') as event_name
+        from ticket_admission.issuance_obligations i
+        join ticket_admission.event_gates g on g.event_id=i.event_id
+        where i.event_id=?
+        """, event)) {
+      UUID order = (UUID) row.get("order_id");
+      facts.emit(order, "ticket.order.cancelled.v1", Map.of("orderId", order, "customerId", row.get("customer_id"),
+          "eventId", event, "eventName", row.get("event_name")));
+    }
   }
 }

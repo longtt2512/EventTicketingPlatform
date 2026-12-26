@@ -207,15 +207,6 @@ button.secondary:disabled, button.danger:disabled { background: #e2e8f0; color: 
  .filter-line button { align-self: start; }
 }
 
-.table-scroll .ticket-table { min-width: 1040px; }
-.ticket-table th { white-space: nowrap; }
-.ticket-table td:nth-child(n+2):not(:last-child) { white-space: nowrap; }
-.ticket-table th:first-child { min-width: 240px; }
-.ticket-table td:last-child { min-width: 220px; }
-
-.table-hint { display: none; }
-@media(max-width:767px) { .table-hint { display: block; margin-bottom: 12px; } }
-
 /* Transaction flow extends the established form, status and table system. */
 .purchase-steps { display:flex; flex-wrap:wrap; gap:12px 24px; list-style:none; padding:0; margin:20px 0 32px; color:var(--muted); font-size:.875rem; }
 .purchase-steps [aria-current=step] { color:var(--primary); font-weight:700; text-decoration:underline; text-underline-offset:7px; }

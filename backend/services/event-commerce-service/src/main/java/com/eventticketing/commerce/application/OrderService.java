@@ -231,9 +231,13 @@ public class OrderService {
       throw new IllegalArgumentException("Unknown payment claim");
     expireLocked(o.id());
     o = orders.get(o.id());
-    if (p.status().equals("FAILED")) {
-      db.update("update event_commerce.order_payment_claims set status='FAILED' where id=? and status='PENDING'", p.attemptId());
-      db.update("update event_commerce.orders set payment_status='FAILED',updated_at=clock_timestamp(),version=version+1 where id=? and active_attempt_id=? and payment_status='PENDING'", o.id(), p.attemptId());
+    if (p.status().equals("FAILED") || p.status().equals("EXPIRED")) {
+      db.update("update event_commerce.order_payment_claims set status=? where id=? and status='PENDING'",
+          p.status(), p.attemptId());
+      db.update("""
+          update event_commerce.orders set payment_status=?, updated_at=clock_timestamp(), version=version+1
+          where id=? and active_attempt_id=? and payment_status='PENDING'
+          """, p.status(), o.id(), p.attemptId());
       return;
     }
     if (p.status().equals("REFUNDED")) {

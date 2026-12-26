@@ -2566,6 +2566,11 @@ export interface components {
             /** Format: int64 */
             netVnd: number | null;
             eligible: boolean;
+            /**
+             * Format: uuid
+             * @description Existing settlement for this event when a new request is blocked by ALREADY_CLAIMED.
+             */
+            existingSettlementId?: string;
             paymentFingerprint: string;
             /** Format: date-time */
             checkedAt: string;
@@ -2873,6 +2878,12 @@ export interface components {
             items: components["schemas"]["OrderItem"][];
             /** Format: date-time */
             serverTime: string;
+            /**
+             * Format: date-time
+             * @description Earlier of the hold expiry and event start. Null when the order cannot accept payment.
+             */
+            paymentDeadline: string | null;
+            canRebook: boolean;
             canPay: boolean;
             canCancel: boolean;
             canConfirmFree: boolean;

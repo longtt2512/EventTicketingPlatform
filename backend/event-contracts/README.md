@@ -57,7 +57,8 @@ only the authoritative snapshot returned by Commerce; the browser sends no price
 | --- | --- | --- |
 | `event.order.created.v1` | Commerce | Durable order snapshot |
 | `event.order.confirmed.v1` | Commerce | Durable Phase 4 issuance obligation, immutable item IDs/quantities/prices |
-| `event.order.cancelled.v1`, `event.order.expired.v1` | Commerce | Durable terminal order facts |
+| `event.order.cancelled.v1`, `event.order.expired.v1` | Commerce | Payment checks the active local session for unused checkout expiry |
+| `payment.payment.expired.v1` | Payment | Commerce closes the pending claim identified by `attemptId`, `orderId` and `status=EXPIRED`. The local provider has verified an unused session with no payment transaction. |
 | `payment.payment.succeeded.v1`, `payment.payment.failed.v1`, `payment.payment.refunded.v1` | Payment | Commerce validates claim and applies at most one effect |
 | `event.order.payment-result.v1` | Commerce | Payment records APPLIED or an exception reason |
 | `payment.payment.exception-opened.v1` | Payment | Durable Admin/Finance integration point |
@@ -106,8 +107,8 @@ service's schema. A failed dependency retains a pending issuance obligation.
 | `ticket.ticket.issued.v1` | Ticket & Admission | Discovery inserts one attendee per ticket |
 | `ticket.ticket.voided.v1` | Ticket & Admission | Discovery applies the newer voided state |
 | `ticket.admission.checked-in.v1` | Ticket & Admission | Discovery applies the newer successful admission |
-| `ticket.order.ready.v1` | Ticket & Admission | Notification queues one ready email per order |
-| `ticket.order.cancelled.v1` | Ticket & Admission | Notification queues one cancellation email per order |
+| `ticket.order.ready.v1` | Ticket & Admission | Notification rechecks the order, unused tickets and open gate at delivery |
+| `ticket.order.cancelled.v1` | Ticket & Admission | Notification queues one cancellation email per order with the original `eventName` |
 
 Order notification payloads contain `orderId`, `customerId`, `eventId` and optional
 `eventName`. The attendee v1 schema adds optional `orderId` and `checkedInAt`;
@@ -182,8 +183,12 @@ rejection, event cancellation and settlement mail deduplicate by owner notice an
 recipient. Reminder deduplication is `(event,recipient)` across orders and setting
 changes; both Commerce's current event/order eligibility and Admission's current
 non-voided ticket/open gate are checked before send. SMTP failure retains the
-30-second retry obligation. An ineligible reminder is retained without sending;
-a send/commit crash can still repeat SMTP delivery, as in earlier phases.
+30-second retry obligation. The reminder checks distinguish temporary ineligibility
+from terminal cancellation, event start or voided tickets. Terminal reminders and
+superseded notices retain their deduplication keys and record `skipped_at` separately
+from successful delivery. The authenticated Admission ticket check also recovers
+the event name for older cancellation facts. A send/commit crash can still
+repeat SMTP delivery, as in earlier phases.
 
 Emails support Vietnamese/English with Vietnamese fallback and authenticated
 links. They never contain QR credentials, full bank details or private evidence.

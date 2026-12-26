@@ -227,14 +227,36 @@ class TicketIntegrationTest {
     issuance.accept(fact(order, UUID.randomUUID()));
     issuance.fulfill(order.id());
     assertThat(tickets.progress(order.id(), owner).status()).isEqualTo("CANCELLED");
+    assertCancellationName();
     assertThat(tickets.list(owner, order.id(), null, 20).data()).isEmpty();
     issuance.fulfill(order.id());
     assertThat(db.queryForObject("select count(*) from ticket_admission.outbox where topic='ticket.order.cancelled.v1' and aggregate_id=?", Integer.class, order.id())).isEqualTo(1);
   }
 
+  private void assertCancellationName() {
+    assertThat(db.queryForObject("""
+        select body->'payload'->>'eventName' from ticket_admission.outbox
+        where aggregate_id=? and topic='ticket.order.cancelled.v1'
+        """, String.class, order.id())).isEqualTo(order.eventName());
+  }
+
+  @Test
+  void missingNameOnAnOldOrderUsesTheEventSnapshotAndDoesNotBlockCancellation() throws Exception {
+    issue();
+    db.update("update ticket_admission.issuance_obligations set snapshot=snapshot-'eventName' where order_id=?", order.id());
+    gates.freeze(eventId);
+    assertCancellationName();
+    assertThat(reminder.ticket(order.id(), owner, "local-service-token"))
+        .containsEntry("ready", false).containsEntry("eventName", event.name());
+  }
+
   @Test
   void cancellationVoidsUnusedButPreservesUsedHistoryAndRemovesQr() throws Exception {
     issue();
+    assertThat(reminder.ticket(order.id(), owner, "local-service-token"))
+        .containsEntry("ready", true).containsEntry("eventName", order.eventName());
+    assertThatThrownBy(() -> reminder.ticket(order.id(), staff, "local-service-token"))
+        .hasMessageContaining("unavailable");
     var list = tickets.list(owner, order.id(), null, 20).data();
     String old = credential(list.getLast().id());
     admission.manual(eventId, staff, key(), list.getFirst().id());
@@ -244,6 +266,8 @@ class TicketIntegrationTest {
     assertThat(tickets.detail(list.getLast().id(), owner).status()).isEqualTo("VOIDED");
     assertThat(tickets.detail(list.getLast().id(), owner).qrImage()).isNull();
     assertThat(admission.scan(eventId, staff, key(), old).outcome()).isEqualTo("EVENT_CANCELLED");
+    assertCancellationName();
+    assertThat(reminder.ticket(order.id(), owner, "local-service-token")).containsEntry("ready", false);
     assertThat(admission.stats(eventId, staff).eligible()).isZero();
     assertThat(admission.stats(eventId, staff).checkedIn()).isEqualTo(1);
   }
@@ -369,13 +393,16 @@ class TicketIntegrationTest {
 
   @Test
   void reminderRequiresIssuedNonVoidedTicketAndAnOpenEventGate() throws Exception {
-    assertThat(reminder.check(eventId, owner, "local-service-token").get("eligible")).isEqualTo(false);
+    assertThat(reminder.check(eventId, owner, "local-service-token"))
+        .containsEntry("eligible", false).containsEntry("terminal", false);
     issue();
     assertThat(reminder.check(eventId, owner, "local-service-token").get("eligible")).isEqualTo(true);
     assertThat(reminder.check(eventId, UUID.randomUUID(), "local-service-token").get("eligible")).isEqualTo(false);
     db.update("update ticket_admission.tickets set status='VOIDED' where event_id=?", eventId);
     assertThat(reminder.check(eventId, owner, "local-service-token").get("eligible")).isEqualTo(false);
+    assertThat(reminder.check(eventId, owner, "local-service-token")).containsEntry("terminal", true);
     gates.freeze(eventId);
-    assertThat(reminder.check(eventId, owner, "local-service-token").get("eligible")).isEqualTo(false);
+    assertThat(reminder.check(eventId, owner, "local-service-token"))
+        .containsEntry("eligible", false).containsEntry("terminal", true);
   }
 }

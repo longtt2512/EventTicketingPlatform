@@ -12,6 +12,26 @@ describe('Published ticket changes',()=>{
   component.pause(event.ticketTypes[0]);http.expectNone('/api/v1/organizations/org/events/event/ticket-types/ticket/pause');component.confirmation.resolve(false);http.expectNone('/api/v1/organizations/org/events/event/ticket-types/ticket/pause');
   component.pause(event.ticketTypes[0]);component.confirmation.resolve(true);const request=http.expectOne('/api/v1/organizations/org/events/event/ticket-types/ticket/pause');expect(request.request.headers.get('If-Match')).toBe('0');request.flush({...event,version:5});expect(component.message()).toContain('tạm dừng');
  });
+ it('preserves locked timestamps and the ticket version when price or quota changes', async () => {
+  const ticket = {...event.ticketTypes[0], saleStart:'2027-01-01T00:00:23.123456Z', saleEnd:'2027-03-02T02:59:59Z'};
+  const f = TestBed.createComponent(TicketEditorComponent);
+  f.componentRef.setInput('event', {...event, ticketTypes:[ticket]});
+  f.detectChanges();
+  const editor = f.componentInstance;
+  editor.edit(ticket);
+  f.detectChanges();
+  await f.whenStable();
+  editor.price = 120000;
+  editor.quota = 9;
+  editor.save();
+  editor.confirmation.resolve(true);
+  const request = TestBed.inject(HttpTestingController).expectOne('/api/v1/organizations/org/events/event/ticket-types/ticket');
+  expect(request.request.headers.get('If-Match')).toBe('0');
+  expect(request.request.body).toEqual(jasmine.objectContaining({
+   price:120000, quota:9, saleStart:ticket.saleStart, saleEnd:ticket.saleEnd
+  }));
+  request.flush({...event,version:5});
+ });
  it('keeps ticket edits after a failed save',async()=>{
   const f=TestBed.createComponent(TicketEditorComponent);f.componentRef.setInput('event',{...event,status:'DRAFT'});f.detectChanges();f.componentInstance.edit(event.ticketTypes[0]);f.detectChanges();await f.whenStable();
   f.componentInstance.save();TestBed.inject(HttpTestingController).expectOne('/api/v1/organizations/org/events/event/ticket-types/ticket').flush({code:'EVENT_VALIDATION',detail:'Hạn mức vượt sức chứa.'},{status:422,statusText:'Invalid'});

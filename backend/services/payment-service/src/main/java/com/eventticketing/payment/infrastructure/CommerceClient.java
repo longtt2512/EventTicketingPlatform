@@ -47,7 +47,8 @@ public class CommerceClient {
   }
 
   public record Snapshot(UUID id, UUID customerId, UUID eventId, UUID organizationId, String eventName, String status,
-                         String eventStatus, long totalVnd, String currency, Instant expiresAt, String paymentStatus) {
+                         String eventStatus, long totalVnd, String currency, Instant expiresAt, String paymentStatus,
+                         UUID activeAttemptId, Instant paymentDeadline) {
   }
 
   public record Claim(UUID attemptId, Snapshot order) {

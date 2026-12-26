@@ -11,6 +11,7 @@ import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class OrderRepository {
@@ -22,6 +23,8 @@ public class OrderRepository {
     this.events = events;
   }
 
+  // Reuse one connection for the order, event, ticket types and lines, including internal reads.
+  @Transactional(readOnly = true)
   public Order get(UUID id) {
     return db.query("select * from event_commerce.orders where id=?", this::map, id).stream().findFirst().orElseThrow(OrderRepository::missing);
   }
@@ -38,15 +41,20 @@ public class OrderRepository {
   }
 
   private Order map(ResultSet r, int n) throws SQLException {
+    var event = events.get(r.getObject("event_id", UUID.class));
     Instant now = Instant.now(), expires = r.getTimestamp("expires_at").toInstant();
-    String status = r.getString("status"), payment = r.getString("payment_status"), eventStatus = events.get(r.getObject("event_id", UUID.class)).status();
-    boolean pending = events.get(r.getObject("event_id", UUID.class)).cancellationPending();
-    boolean active = !pending && status.equals("PENDING_PAYMENT") && now.isBefore(expires) && eventStatus.equals("PUBLISHED");
+    String status = r.getString("status"), payment = r.getString("payment_status");
+    Instant deadline = event.startAt() != null && event.startAt().isBefore(expires) ? event.startAt() : expires;
+    boolean active = !event.cancellationPending() && status.equals("PENDING_PAYMENT")
+        && now.isBefore(deadline) && event.status().equals("PUBLISHED");
+    boolean canRebook = (status.equals("EXPIRED") || status.equals("CANCELLED"))
+        && event.ticketTypes().stream().anyMatch(ticket -> ticket.saleState().equals("ON_SALE"));
     boolean safe = Set.of("NONE", "FAILED", "REFUNDED").contains(payment);
     long total = r.getLong("total_vnd");
     UUID id = r.getObject("id", UUID.class);
     Timestamp confirmed = r.getTimestamp("confirmed_at");
-    return new Order(id, r.getObject("customer_id", UUID.class), r.getObject("event_id", UUID.class), r.getObject("organization_id", UUID.class), r.getString("event_name"), r.getString("terms_snapshot"), status, eventStatus, total, r.getString("currency"), expires, r.getTimestamp("created_at").toInstant(), r.getTimestamp("updated_at").toInstant(), confirmed == null ? null : confirmed.toInstant(), payment, r.getObject("active_attempt_id", UUID.class), items(id), now, active && safe && total > 0, active && safe, active && safe && total == 0, r.getLong("version"));
+    return new Order(id, r.getObject("customer_id", UUID.class), r.getObject("event_id", UUID.class), r.getObject("organization_id", UUID.class), r.getString("event_name"), r.getString("terms_snapshot"), status, event.status(), total, r.getString("currency"), expires, r.getTimestamp("created_at").toInstant(), r.getTimestamp("updated_at").toInstant(), confirmed == null ? null : confirmed.toInstant(), payment, r.getObject("active_attempt_id", UUID.class), items(id), now,
+        active ? deadline : null, canRebook, active && safe && total > 0, active && safe, active && safe && total == 0, r.getLong("version"));
   }
 
   public static ApiException missing() {

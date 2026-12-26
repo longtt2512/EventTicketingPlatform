@@ -20,7 +20,7 @@
           <tr>
             <td><a [routerLink]="workspace==='admin'?['/events']:['/organizations',organization.id,'events',e.id]" [queryParams]="workspace==='admin'?{event:e.id,status:''}:null">{{e.name}}</a></td>
             <td><span class="status-badge" [attr.data-state]="e.status">{{label(e.status)}}</span></td>
-            <td><a class="button-link secondary" [attr.aria-label]="'Mở sự kiện '+e.name" [routerLink]="workspace==='admin'?['/events']:['/organizations',organization.id,'events',e.id]" [queryParams]="workspace==='admin'?{event:e.id,status:''}:null">Mở sự kiện</a></td>
+            <td><a class="button-link secondary" [attr.aria-label]="'Quản lý sự kiện '+e.name" [routerLink]="workspace==='admin'?['/events']:['/organizations',organization.id,'events',e.id]" [queryParams]="workspace==='admin'?{event:e.id,status:''}:null">Quản lý sự kiện</a></td>
           </tr>
         }
       </tbody></table>

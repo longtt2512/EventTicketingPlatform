@@ -71,7 +71,7 @@ class PaymentIntegrationTest {
 
   Attempt start() {
     UUID order = UUID.randomUUID(), attempt = UUID.randomUUID();
-    var snapshot = new CommerceClient.Snapshot(order, actor, UUID.randomUUID(), UUID.randomUUID(), "Test event", "PENDING_PAYMENT", "PUBLISHED", 100000, "VND", Instant.now().plusSeconds(600), "NONE");
+    var snapshot = new CommerceClient.Snapshot(order, actor, UUID.randomUUID(), UUID.randomUUID(), "Test event", "PENDING_PAYMENT", "PUBLISHED", 100000, "VND", Instant.now().plusSeconds(600), "NONE", null, Instant.now().plusSeconds(600));
     when(commerce.read(order)).thenReturn(snapshot);
     when(commerce.claim(eq(order), eq(actor), anyString())).thenReturn(new CommerceClient.Claim(attempt, snapshot));
     return payments.start(order, actor, UUID.randomUUID().toString());
@@ -192,6 +192,42 @@ class PaymentIntegrationTest {
     send(receipt(a, "SUCCESS", 100000));
     assertThat(repo.get(a.id()).status()).isEqualTo("SUCCESS");
     assertThat(db.queryForObject("select count(*) from payment.outbox where aggregate_id=?", Integer.class, a.orderId())).isEqualTo(2);
+  }
+
+  @Test
+  void abandonedCheckoutClosesOnReconciliationWithoutInventingMoneyOrLosingLateEvidence() throws Exception {
+    var a = start();
+    mock.query(a.id());
+    assertThat(repo.get(a.id()).status()).isEqualTo("PENDING");
+    db.update("update payment.attempts set expires_at=now()-interval '1 second' where id=?", a.id());
+    runner.run(actor);
+    mock.query(a.id());
+    assertThat(repo.get(a.id()).status()).isEqualTo("EXPIRED");
+    assertThat(db.queryForObject("select count(*) from payment.transactions where attempt_id=?", Integer.class, a.id())).isZero();
+    assertThat(db.queryForObject("""
+        select count(*) from payment.outbox where topic='payment.payment.expired.v1' and aggregate_id=?
+        """, Integer.class, a.orderId())).isOne();
+    assertThatThrownBy(() -> mock.choose(a.id(), actor, "SUCCESS")).hasMessageContaining("hết hạn");
+    send(receipt(a, "SUCCESS", a.expectedAmount()));
+    assertThat(repo.get(a.id()).status()).isEqualTo("SUCCESS");
+    assertThat(repo.get(a.id()).result()).isEqualTo("PENDING");
+  }
+
+  @Test
+  void terminalOrderOnlyClosesAnUnusedLocalSession() {
+    var unused = start();
+    var scheduled = start();
+    var unknown = start();
+    mock.choose(scheduled.id(), actor, "LATE_SUCCESS");
+    mock.choose(unknown.id(), actor, "UNKNOWN");
+    for (Attempt a : java.util.List.of(unused, scheduled, unknown)) {
+      var payload = json.valueToTree(Map.of("id", a.orderId(), "activeAttemptId", a.id()));
+      reconciliation.apply(UUID.randomUUID(), "event.order.cancelled.v1", payload);
+      reconciliation.apply(UUID.randomUUID(), "event.order.expired.v1", payload);
+    }
+    assertThat(repo.get(unused.id()).status()).isEqualTo("EXPIRED");
+    assertThat(repo.get(scheduled.id()).status()).isEqualTo("PENDING");
+    assertThat(repo.get(unknown.id()).status()).isEqualTo("PENDING");
   }
 
   @Test

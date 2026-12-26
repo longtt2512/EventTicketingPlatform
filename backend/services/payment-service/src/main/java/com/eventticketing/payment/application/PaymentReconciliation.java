@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import java.util.*;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,8 +17,11 @@ public class PaymentReconciliation {
   private final JdbcTemplate db;
   private final ReceiptService receipts;
   private final PaymentRepository repo;
+  private final ObjectProvider<MockProvider> provider;
 
-  public PaymentReconciliation(JdbcTemplate db, ReceiptService receipts, PaymentRepository repo, FinancialLedger financial) {
+  public PaymentReconciliation(JdbcTemplate db, ReceiptService receipts, PaymentRepository repo,
+                               FinancialLedger financial, ObjectProvider<MockProvider> provider) {
+    this.provider = provider;
     this.financial = financial;
     this.db = db;
     this.receipts = receipts;
@@ -27,6 +31,12 @@ public class PaymentReconciliation {
   @Transactional
   public void apply(UUID messageId, String topic, JsonNode p) {
     if (db.update("insert into payment.inbox(id) values (?) on conflict do nothing", messageId) == 0) return;
+    if (topic.equals("event.order.expired.v1") || topic.equals("event.order.cancelled.v1")) {
+      if (p.hasNonNull("activeAttemptId"))
+        provider.ifAvailable(mock -> mock.closeUnused(UUID.fromString(p.path("id").asText()),
+            UUID.fromString(p.path("activeAttemptId").asText())));
+      return;
+    }
     if (topic.equals("event.event.cancelled.v1")) {
       UUID event = UUID.fromString(p.path("id").asText());
       financial.lock(event);

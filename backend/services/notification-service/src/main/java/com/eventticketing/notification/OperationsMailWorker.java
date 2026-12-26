@@ -34,13 +34,23 @@ public class OperationsMailWorker {
   @Scheduled(fixedDelayString = "${app.mail.poll-millis:2000}", initialDelayString = "${app.mail.poll-millis:2000}")
   @Transactional
   public void deliver() {
-    for (var row : db.queryForList("select * from notification.operations_deliveries where delivered_at is null and available_at<=clock_timestamp() order by created_at limit 20 for update skip locked"))
+    for (var row : db.queryForList("select * from notification.operations_deliveries where delivered_at is null and skipped_at is null and available_at<=clock_timestamp() order by created_at limit 20 for update skip locked"))
       try {
         var p = json.readTree(row.get("payload").toString());
         String kind = p.path("kind").asText();
-        if (kind.equals("REMINDER") && !sources.reminderEligible(p)) {
-          retry(row);
-          continue;
+        if (kind.equals("REMINDER")) {
+          var eligibility = sources.reminderEligibility(p);
+          if (eligibility == OperationsSources.Eligibility.CLOSED) {
+            db.update("""
+                update notification.operations_deliveries set skipped_at=clock_timestamp()
+                where obligation_key=? and user_id=?
+                """, row.get("obligation_key"), row.get("user_id"));
+            continue;
+          }
+          if (eligibility != OperationsSources.Eligibility.ELIGIBLE) {
+            retry(row);
+            continue;
+          }
         }
         var contact = identity.read((UUID) row.get("user_id"));
         boolean en = "en".equals(contact.locale());

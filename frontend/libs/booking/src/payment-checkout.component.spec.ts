@@ -7,8 +7,8 @@ import { BookingApi } from './booking-api';
 import { Attempt, CheckoutSession, Order } from './booking-models';
 
 const attempt:Attempt={id:'attempt',orderId:'order',eventId:'event',expectedAmount:100000,currency:'VND',status:'PENDING',result:'PENDING',expiresAt:'2030-01-01T10:10:00Z',createdAt:'2030-01-01T10:00:00Z',updatedAt:'2030-01-01T10:00:00Z',providerCode:'local-mock',redirectUrl:'/payment/checkout/attempt',scenario:null,availableAt:null,paymentMethod:null,methodExpiresAt:null,cardLastFour:null,failureCode:null,failureMessage:null};
-const session:CheckoutSession={attempt,serverTime:'2030-01-01T10:00:00Z',qrDataUri:null};
-const order:Order={id:'order',customerId:'customer',eventId:'event',organizationId:'org',eventName:'Đêm nhạc',terms:'Điều khoản',status:'PENDING_PAYMENT',eventStatus:'PUBLISHED',totalVnd:100000,currency:'VND',expiresAt:attempt.expiresAt,createdAt:attempt.createdAt,updatedAt:attempt.updatedAt,confirmedAt:null,paymentStatus:'PENDING',activeAttemptId:'attempt',items:[],serverTime:session.serverTime,canPay:false,canCancel:false,canConfirmFree:false,version:1};
+const session:CheckoutSession={attempt,serverTime:'2030-01-01T10:00:00Z',qrDataUri:null,minimumSecondsByMethod:{QR:4,CARD:6}};
+const order:Order={id:'order',customerId:'customer',eventId:'event',organizationId:'org',eventName:'Đêm nhạc',terms:'Điều khoản',status:'PENDING_PAYMENT',eventStatus:'PUBLISHED',totalVnd:100000,currency:'VND',expiresAt:attempt.expiresAt,createdAt:attempt.createdAt,updatedAt:attempt.updatedAt,confirmedAt:null,paymentStatus:'PENDING',activeAttemptId:'attempt',items:[],serverTime:session.serverTime,paymentDeadline:attempt.expiresAt,canRebook:false,canPay:false,canCancel:false,canConfirmFree:false,version:1};
 const qr:CheckoutSession={...session,attempt:{...attempt,paymentMethod:'QR',methodExpiresAt:attempt.expiresAt,availableAt:'2030-01-01T10:00:04Z'},qrDataUri:'data:image/png;base64,cXI='};
 
 describe('Database-controlled checkout',()=>{
@@ -19,6 +19,49 @@ describe('Database-controlled checkout',()=>{
   TestBed.configureTestingModule({imports:[PaymentCheckoutComponent],providers:[provideRouter([]),{provide:BookingApi,useValue:api},{provide:ActivatedRoute,useValue:{snapshot:{paramMap:convertToParamMap({attemptId:'attempt'})}}}]});
   navigate=spyOn(TestBed.inject(Router),'navigate').and.resolveTo(true);
  });
+ it('blocks both methods for a cancelled order even before the attempt closes',fakeAsync(() => {
+  api.order.and.returnValue(of({...order, status:'CANCELLED', eventStatus:'CANCELLED', paymentDeadline:null}));
+  const f = TestBed.createComponent(PaymentCheckoutComponent);
+  flushMicrotasks();
+  f.detectChanges();
+  expect(f.nativeElement.querySelector('form')).toBeNull();
+  void f.componentInstance.submit();
+  expect(api.selectPaymentMethod).not.toHaveBeenCalled();
+  f.destroy();
+ }));
+ it('retires a stale form after a cancellation conflicts with method selection', fakeAsync(() => {
+  api.order.and.returnValues(of(order), of({...order, status:'CANCELLED', eventStatus:'CANCELLED', paymentDeadline:null}));
+  api.selectPaymentMethod.and.returnValue(throwError(() => new HttpErrorResponse({
+   status:409, error:{code:'PAYMENT_VALIDATION', detail:'Đơn hàng không còn nhận thanh toán.'}
+  })));
+  const f = TestBed.createComponent(PaymentCheckoutComponent);
+  flushMicrotasks();
+  f.componentInstance.method = 'CARD';
+  f.componentInstance.cardNumber = '4242424242424242';
+  void f.componentInstance.submit();
+  flushMicrotasks();
+  f.detectChanges();
+  expect(f.nativeElement.querySelector('form')).toBeNull();
+  expect(f.nativeElement.textContent).toContain('Xem trạng thái đơn');
+  expect(f.componentInstance.cardNumber).toBe('');
+  void f.componentInstance.submit();
+  expect(api.selectPaymentMethod).toHaveBeenCalledTimes(1);
+  f.destroy();
+ }));
+ it('warns before confirming a method that cannot finish before event start',fakeAsync(() => {
+  api.order.and.returnValue(of({...order, paymentDeadline:'2030-01-01T10:00:05Z'}));
+  const f = TestBed.createComponent(PaymentCheckoutComponent);
+  flushMicrotasks();
+  expect(f.componentInstance.methodWarning).toBe('');
+  f.componentInstance.method = 'CARD';
+  f.componentInstance.cardNumber = '4242424242424242';
+  f.detectChanges();
+  expect(f.nativeElement.textContent).toContain('Không còn đủ thời gian');
+  expect(f.nativeElement.querySelector('[type=submit]').disabled).toBeTrue();
+  void f.componentInstance.submit();
+  expect(api.selectPaymentMethod).not.toHaveBeenCalled();
+  f.destroy();
+ }));
  it('shows two methods and never presents outcome choices',fakeAsync(()=>{const f=TestBed.createComponent(PaymentCheckoutComponent);flushMicrotasks();f.detectChanges();expect(f.nativeElement.querySelectorAll('input[type=radio]').length).toBe(2);expect(f.nativeElement.textContent).not.toContain('mô phỏng');expect(api.selectPaymentMethod).not.toHaveBeenCalled();expect(f.componentInstance.remaining()).toBeGreaterThan(590);f.destroy();}));
  it('selects QR once while the request is in flight',fakeAsync(()=>{const response=new Subject<CheckoutSession>();api.selectPaymentMethod.and.returnValue(response);const f=TestBed.createComponent(PaymentCheckoutComponent);flushMicrotasks();void f.componentInstance.submit();void f.componentInstance.submit();expect(api.selectPaymentMethod).toHaveBeenCalledOnceWith('attempt','QR',undefined);response.next(qr);response.complete();flushMicrotasks();f.detectChanges();expect(f.nativeElement.querySelector('img').getAttribute('src')).toBe(qr.qrDataUri);expect(navigate).not.toHaveBeenCalled();f.destroy();}));
  it('resumes the original QR without submitting a new method',fakeAsync(()=>{api.paymentSession.and.returnValue(of(qr));const f=TestBed.createComponent(PaymentCheckoutComponent);flushMicrotasks();tick(1000);flushMicrotasks();expect(api.paymentSession.calls.count()).toBe(2);expect(api.selectPaymentMethod).not.toHaveBeenCalled();expect(f.componentInstance.session()?.qrDataUri).toBe(qr.qrDataUri);f.destroy();tick(2000);expect(api.paymentSession.calls.count()).toBe(2);}));

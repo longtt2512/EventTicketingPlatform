@@ -28,9 +28,15 @@ public class OperationsInbox {
       if (notice.hasNonNull("eventId")) path += "&eventId=" + notice.path("eventId").asText();
       for (var id : sources.read("organization", path)) recipients.add(UUID.fromString(id.asText()));
     }
-    if (kind.equals("CANCELLED"))
-      for (var id : sources.read("commerce", "/internal/notifications/cancelled-customers/" + notice.path("eventId").asText()))
+    if (kind.equals("CANCELLED")) {
+      String event = notice.required("eventId").asText();
+      db.update("""
+          update notification.operations_deliveries set skipped_at=clock_timestamp()
+          where obligation_key=? and delivered_at is null and skipped_at is null
+          """, "reminder:" + event);
+      for (var id : sources.read("commerce", "/internal/notifications/cancelled-customers/" + event))
         recipients.add(UUID.fromString(id.asText()));
+    }
     for (UUID user : recipients) save(source + ":" + notice.path("id").asText(), user, notice);
   }
 

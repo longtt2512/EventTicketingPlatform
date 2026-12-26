@@ -276,6 +276,25 @@ class OrderIntegrationTest {
   }
 
   @Test
+  void providerExpiryClosesOnlyThePendingClaimAndReleasesTheLastSeat() {
+    var o = reserve(event(1, 1000));
+    var c = orders.claim(o.id(), new Claim(actor, UUID.randomUUID().toString()));
+    assertThat(c.order().paymentDeadline()).isEqualTo(o.expiresAt());
+    expired(o);
+    var expiry = new Evidence(null, c.attemptId(), o.id(), 0, null, "EXPIRED");
+    orders.apply(UUID.randomUUID(), expiry);
+    orders.apply(UUID.randomUUID(), expiry);
+    var terminal = orderRepo.get(o.id());
+    assertThat(terminal.status()).isEqualTo("EXPIRED");
+    assertThat(terminal.paymentStatus()).isEqualTo("EXPIRED");
+    assertThat(terminal.paymentDeadline()).isNull();
+    assertThat(terminal.canRebook()).isTrue();
+    orders.apply(UUID.randomUUID(), evidence(o, c.attemptId(), 1000, "SUCCESS"));
+    orders.apply(UUID.randomUUID(), expiry);
+    assertThat(orderRepo.get(o.id()).paymentStatus()).isEqualTo("EXCEPTION");
+  }
+
+  @Test
   void failurePermitsSafeRetryAndOriginalExpiryRemains() {
     var o = reserve(event(3, 1000));
     var c = orders.claim(o.id(), new Claim(actor, UUID.randomUUID().toString()));
@@ -471,11 +490,13 @@ class OrderIntegrationTest {
     assertThat(mailFeed.check(e.id(), actor, 24, "local-service-token").get("eligible")).isEqualTo(false);
     orders.command(o.id(), actor, UUID.randomUUID().toString(), "confirm-free");
     assertThat(mailFeed.check(e.id(), actor, 24, "local-service-token").get("eligible")).isEqualTo(true);
-    assertThat(mailFeed.check(e.id(), actor, 1, "local-service-token").get("eligible")).isEqualTo(false);
+    assertThat(mailFeed.check(e.id(), actor, 1, "local-service-token"))
+        .containsEntry("eligible", false).containsEntry("terminal", false);
     db.update("update event_commerce.events set cancellation_pending=true where id=?", e.id());
     assertThat(mailFeed.check(e.id(), actor, 24, "local-service-token").get("eligible")).isEqualTo(false);
     db.update("update event_commerce.events set cancellation_pending=false,start_at=now()-interval '1 second' where id=?", e.id());
-    assertThat(mailFeed.check(e.id(), actor, 24, "local-service-token").get("eligible")).isEqualTo(false);
+    assertThat(mailFeed.check(e.id(), actor, 24, "local-service-token"))
+        .containsEntry("eligible", false).containsEntry("terminal", true);
   }
 
   @Test

@@ -1467,6 +1467,8 @@
           "activeAttemptId",
           "items",
           "serverTime",
+          "paymentDeadline",
+          "canRebook",
           "canPay",
           "canCancel",
           "canConfirmFree",
@@ -1551,6 +1553,15 @@
           "serverTime": {
             "type": "string",
             "format": "date-time"
+          },
+          "paymentDeadline": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Earlier of the hold expiry and event start. Null when the order cannot accept payment."
+          },
+          "canRebook": {
+            "type": "boolean"
           },
           "canPay": {
             "type": "boolean"
@@ -2202,7 +2213,8 @@
         "required": [
           "attempt",
           "serverTime",
-          "qrDataUri"
+          "qrDataUri",
+          "minimumSecondsByMethod"
         ],
         "properties": {
           "attempt": {
@@ -2215,6 +2227,14 @@
           "qrDataUri": {
             "type": "string",
             "nullable": true
+          },
+          "minimumSecondsByMethod": {
+            "type": "object",
+            "description": "Time needed for each available method, including provider and outbox polling.",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         }
       },

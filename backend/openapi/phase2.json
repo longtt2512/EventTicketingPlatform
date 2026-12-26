@@ -1655,9 +1655,9 @@
             "minimum": 0
           },
           "category": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              { "type": "string" },
+              { "enum": [null] }
             ]
           },
           "description": {
@@ -1676,23 +1676,23 @@
             "type": "string"
           },
           "startAt": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              { "type": "string" },
+              { "enum": [null] }
             ],
             "format": "date-time"
           },
           "endAt": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              { "type": "string" },
+              { "enum": [null] }
             ],
             "format": "date-time"
           },
           "capacity": {
-            "type": [
-              "integer",
-              "null"
+            "anyOf": [
+              { "type": "integer" },
+              { "enum": [null] }
             ],
             "minimum": 0
           },
@@ -1700,9 +1700,9 @@
             "type": "string"
           },
           "bannerMediaId": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              { "type": "string" },
+              { "enum": [null] }
             ],
             "format": "uuid"
           },
@@ -1717,9 +1717,9 @@
             "type": "boolean"
           },
           "publishedAt": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              { "type": "string" },
+              { "enum": [null] }
             ],
             "format": "date-time"
           },
@@ -1743,9 +1743,9 @@
             "type": "string"
           },
           "minPrice": {
-            "type": [
-              "integer",
-              "null"
+            "anyOf": [
+              { "type": "integer" },
+              { "enum": [null] }
             ],
             "minimum": 0
           },
@@ -2129,14 +2129,18 @@
             "type": "string"
           },
           "orderId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "checkedInAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         },
         "required": [

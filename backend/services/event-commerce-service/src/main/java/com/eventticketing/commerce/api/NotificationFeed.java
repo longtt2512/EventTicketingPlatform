@@ -53,8 +53,15 @@ public class NotificationFeed {
   @GetMapping("/reminder-check")
   public Map<String, Object> check(@RequestParam UUID eventId, @RequestParam UUID userId, @RequestParam int hours, @RequestHeader(value = "X-Service-Token", required = false) String supplied) {
     guard(supplied);
-    boolean eligible = Boolean.TRUE.equals(db.queryForObject("select exists(select 1 from event_commerce.events e join event_commerce.orders o on o.event_id=e.id where e.id=? and o.customer_id=? and o.status='CONFIRMED' and e.status in ('PUBLISHED','ONGOING') and not e.cancellation_pending and e.start_at>clock_timestamp() and e.start_at<=clock_timestamp()+make_interval(hours=>?))", Boolean.class, eventId, userId, hours));
-    return Map.of("eligible", eligible);
+    var rows = db.queryForList("""
+        select e.status in ('PUBLISHED','ONGOING') and not e.cancellation_pending
+                 and e.start_at>statement_timestamp() and e.start_at<=statement_timestamp()+make_interval(hours=>?)
+                 and exists (select 1 from event_commerce.orders o
+                             where o.event_id=e.id and o.customer_id=? and o.status='CONFIRMED') as eligible,
+               e.status in ('CANCELLED','COMPLETED') or e.start_at<=statement_timestamp() as terminal
+        from event_commerce.events e where e.id=?
+        """, hours, userId, eventId);
+    return rows.isEmpty() ? Map.of("eligible", false, "terminal", false) : rows.getFirst();
   }
 
   @GetMapping("/cancelled-customers/{event}")

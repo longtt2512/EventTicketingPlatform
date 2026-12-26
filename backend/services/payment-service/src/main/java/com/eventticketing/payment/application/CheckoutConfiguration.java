@@ -3,8 +3,11 @@ package com.eventticketing.payment.application;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -22,9 +25,32 @@ public class CheckoutConfiguration {
   private final JdbcTemplate db;
   private final ObjectMapper json;
 
-  public CheckoutConfiguration(JdbcTemplate db, ObjectMapper json) {
+  private final int deliverySeconds;
+
+  public CheckoutConfiguration(JdbcTemplate db, ObjectMapper json,
+                               @Value("${app.mock-delivery-delay-ms:1000}") long providerPollMs,
+                               @Value("${app.outbox-delay-ms:1000}") long outboxPollMs) {
     this.db = db;
     this.json = json;
+    // A due payment can still wait a full poll for its receipt and another for
+    // the outbox before Commerce can consume the hold.
+    this.deliverySeconds = Math.toIntExact(Math.ceilDiv(providerPollMs + outboxPollMs, 1000L));
+  }
+
+  public int minimumSeconds(Outcome outcome) {
+    return outcome.delaySeconds() + deliverySeconds;
+  }
+
+  public Map<String, Integer> minimumSecondsByMethod() {
+    var minimums = new HashMap<String, Integer>();
+    for (String method : new String[]{"QR", "CARD"}) {
+      try {
+        minimums.put(method, minimumSeconds(read(method, "")));
+      } catch (com.eventticketing.payment.api.ApiException unavailable) {
+        // A missing or invalid method must not prevent use of the other method.
+      }
+    }
+    return minimums;
   }
 
   public Outcome read(String method, String number) {

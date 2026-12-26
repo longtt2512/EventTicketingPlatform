@@ -20,7 +20,7 @@ public class OrderPaymentListener {
     this.orders = orders;
   }
 
-  @KafkaListener(topics = {"payment.payment.succeeded.v1", "payment.payment.failed.v1", "payment.payment.refunded.v1"}, autoStartup = "${app.messaging.enabled:true}")
+  @KafkaListener(topics = {"payment.payment.succeeded.v1", "payment.payment.failed.v1", "payment.payment.expired.v1", "payment.payment.refunded.v1"}, autoStartup = "${app.messaging.enabled:true}")
   public void receive(ConsumerRecord<String, String> record, Acknowledgment ack) throws Exception {
     var message = json.readTree(record.value());
     if (message.path("eventVersion").asInt() != 1) throw new IllegalArgumentException("Unsupported contract version");

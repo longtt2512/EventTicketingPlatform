@@ -70,10 +70,10 @@
   </fieldset>
   @if(editable()){
     <footer class="form-footer">
-      <p class="small" role="status">{{uploading()?'Đang tải ảnh…':busy()?'Đang lưu…':error()?'Chưa lưu được thay đổi':contentDirty()?'Có thay đổi chưa lưu':'Đã lưu bản nháp'}}</p>
+      <p class="small" role="status">{{uploading()?'Đang tải ảnh…':busy()?'Đang lưu…':error()?'Chưa lưu được thay đổi':contentDirty()?'Có thay đổi chưa lưu':e.status==='APPROVED'?'Đã duyệt':'Đã lưu bản nháp'}}</p>
       <div class="actions step-actions">
         @if(step()>1){<button type="button" class="quiet" [disabled]="busy()||uploading()" (click)="go(step()-1)">Quay lại</button>}
-        <button type="submit" value="draft" class="secondary" [disabled]="busy()||uploading()">Lưu bản nháp</button>
+        <button type="submit" value="draft" class="secondary" [disabled]="busy()||uploading()">{{e.status==='APPROVED'?'Lưu thay đổi':'Lưu bản nháp'}}</button>
         <button type="submit" value="next" [disabled]="busy()||uploading()">Lưu và tiếp tục</button>
       </div>
     </footer>

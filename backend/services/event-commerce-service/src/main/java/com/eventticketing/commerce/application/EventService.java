@@ -62,10 +62,24 @@ public class EventService {
     var gallery = input.galleryMediaIds() == null ? List.<UUID>of() : input.galleryMediaIds();
     for (UUID media : gallery) checkMedia(id, media, "GALLERY");
     if (gallery.size() != new HashSet<>(gallery).size()) throw invalid("Hình ảnh thư viện bị trùng.");
+    var content = new EventInput(input.name().trim(), emptyToNull(input.category()), text(input.description()),
+        text(input.venueName()), text(input.venueAddress()), text(input.city()),
+        input.timezone() == null ? "Asia/Ho_Chi_Minh" : input.timezone(), input.startAt(), input.endAt(),
+        input.capacity(), text(input.terms()), input.bannerMediaId(), gallery);
+    if (e.status().equals("APPROVED") && content.equals(approvedContent(e))) return e;
+
     repo.db().update("update event_commerce.events set name=?,category=?,description=?,venue_name=?,venue_address=?,city=?,timezone=?,start_at=?,end_at=?,capacity=?,terms=?,banner_media_id=?,gallery_media_ids=?::uuid[],status='DRAFT',review_reason='' where id=?",
-        input.name().trim(), emptyToNull(input.category()), text(input.description()), text(input.venueName()), text(input.venueAddress()), text(input.city()), input.timezone() == null ? "Asia/Ho_Chi_Minh" : input.timezone(), stamp(input.startAt()), stamp(input.endAt()), input.capacity(), text(input.terms()), input.bannerMediaId(), "{" + String.join(",", gallery.stream().map(UUID::toString).toList()) + "}", id);
+        content.name(), content.category(), content.description(), content.venueName(), content.venueAddress(),
+        content.city(), content.timezone(), stamp(content.startAt()), stamp(content.endAt()), content.capacity(),
+        content.terms(), content.bannerMediaId(), "{" + String.join(",", gallery.stream().map(UUID::toString).toList()) + "}", id);
     changes.record(id, actor, "UPDATED", "");
     return repo.get(id);
+  }
+
+  private static EventInput approvedContent(EventView event) {
+    return new EventInput(event.name(), event.category(), event.description(), event.venueName(),
+        event.venueAddress(), event.city(), event.timezone(), event.startAt(), event.endAt(), event.capacity(),
+        event.terms(), event.bannerMediaId(), event.galleryMediaIds());
   }
 
   public EventView command(UUID org, UUID id, UUID actor, long revision, String action, String reason, boolean admin) {
@@ -137,6 +151,7 @@ public class EventService {
     int total = e.ticketTypes().stream().filter(t -> !t.id().equals(ticketId)).mapToInt(TicketView::quota).sum();
     if (e.capacity() == null || (long) total + input.quota() > e.capacity())
       throw invalid("Tổng hạn mức vé vượt sức chứa. Hãy điều chỉnh hạn mức hoặc sức chứa sự kiện.");
+    if (e.status().equals("APPROVED") && previous != null && sameTicket(previous, input)) return e;
     if (ticketId == null)
       repo.db().update("insert into event_commerce.ticket_types(id,event_id,name,description,price,quota,sale_start,sale_end,max_per_order) values (?,?,?,?,?,?,?,?,?)", UUID.randomUUID(), id, input.name().trim(), text(input.description()), input.price(), input.quota(), stamp(input.saleStart()), stamp(input.saleEnd()), input.maxPerOrder());
     else
@@ -147,6 +162,13 @@ public class EventService {
     return repo.get(id);
   }
 
+  private static boolean sameTicket(TicketView ticket, TicketInput input) {
+    return ticket.name().equals(input.name().trim()) && ticket.description().equals(text(input.description()))
+        && ticket.price() == input.price() && ticket.quota() == input.quota()
+        && ticket.saleStart().equals(input.saleStart()) && ticket.saleEnd().equals(input.saleEnd())
+        && ticket.maxPerOrder() == input.maxPerOrder();
+  }
+
   @Transactional
   public EventView pause(UUID org, UUID id, UUID actor, UUID ticketId, long revision, boolean pause) {
     var e = managed(org, id, actor);
@@ -154,6 +176,7 @@ public class EventService {
     var ticket = e.ticketTypes().stream().filter(t -> t.id().equals(ticketId)).findFirst().orElseThrow(EventRepository::missing);
     version(ticket.version(), revision);
     if (!pause && !Instant.now().isBefore(ticket.saleEnd())) throw invalid("Hạng vé đã hết thời gian bán.");
+    if (e.status().equals("APPROVED") && ticket.paused() == pause) return e;
     repo.db().update("update event_commerce.ticket_types set paused=?,version=version+1 where id=?", pause, ticketId);
     if (e.status().equals("APPROVED"))
       repo.db().update("update event_commerce.events set status='DRAFT' where id=?", id);

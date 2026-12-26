@@ -1,9 +1,51 @@
 <div class="section-heading"><div><h2>Hạng vé</h2><p>Tổng số lượng vé <strong>{{total()}} / {{event.capacity ?? '—'}}</strong> chỗ. Số vé đang giữ và đã bán do hệ thống cập nhật.</p></div>
 @if(editable()&&event.status!=='PUBLISHED'&&!editing()){<button type="button" id="add-ticket" [disabled]="busy()||!scheduleReady()" (click)="edit(null)">Thêm hạng vé</button>}</div>
 @if(error()){<p class="notice error" role="alert">{{error()}}</p>}@else if(message()){<p class="notice success" role="status">{{message()}}</p>}
-@if(event.ticketTypes.length&&!editing()){<p class="table-hint small">Vuốt ngang bảng để xem giá, số lượng và thao tác.</p><div class="table-scroll" tabindex="0" role="region" aria-label="Hạng vé và số lượng"><table class="ticket-table"><thead><tr><th>Hạng vé</th><th>Giá</th><th>Số lượng</th><th>Đang giữ</th><th>Đã bán</th><th>Còn lại</th><th>Thao tác</th></tr></thead><tbody>
-@for(t of event.ticketTypes;track t.id){<tr><td><strong>{{t.name}}</strong><small>{{label(t.saleState)}}</small><small>{{date(t.saleStart,event.timezone)}} – {{date(t.saleEnd,event.timezone)}}</small></td><td>{{money(t.price)}}</td><td>{{t.quota}}</td><td>{{t.reserved}}</td><td>{{t.sold}}</td><td>{{t.available}}</td><td>@if(editable()){<div class="actions"><button class="secondary" type="button" [disabled]="busy()" (click)="edit(t)">Sửa {{t.name}}</button><button class="quiet" type="button" [disabled]="busy()" (click)="pause(t)">{{t.paused?'Tiếp tục bán':'Tạm dừng bán'}}</button></div>}</td></tr>}
-</tbody></table></div>}@else if(!editing()){<div class="empty-state"><h3>Chưa có hạng vé</h3><p>Lưu thời gian và sức chứa ở bước Địa điểm, sau đó thêm hạng vé đầu tiên. Nhập giá 0 VNĐ để tạo vé miễn phí.</p>@if(!scheduleReady()){<button class="secondary" type="button" (click)="prepareDetails.emit()">Thiết lập thời gian và sức chứa</button>}</div>}
+@if(event.ticketTypes.length && !editing()) {
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Hạng vé và số lượng">
+    <table class="ticket-table">
+      <thead>
+        <tr>
+          <th scope="col">Hạng vé</th>
+          <th scope="col">Giá</th>
+          <th scope="col">Số lượng</th>
+          <th scope="col">Đang giữ</th>
+          <th scope="col">Đã bán</th>
+          <th scope="col">Còn lại</th>
+          @if(editable()) { <th scope="col">Thao tác</th> }
+        </tr>
+      </thead>
+      <tbody>
+        @for(t of event.ticketTypes; track t.id) {
+          <tr>
+            <td class="ticket-info">
+              <strong [id]="'tier-' + t.id">{{t.name}}</strong>
+              <small>{{label(t.saleState)}}</small>
+              <small>{{date(t.saleStart,event.timezone)}} – {{date(t.saleEnd,event.timezone)}}</small>
+            </td>
+            <td class="ticket-price">{{money(t.price)}}</td>
+            <td><span class="metric-label" aria-hidden="true">Số lượng</span>{{t.quota}}</td>
+            <td><span class="metric-label" aria-hidden="true">Đang giữ</span>{{t.reserved}}</td>
+            <td><span class="metric-label" aria-hidden="true">Đã bán</span>{{t.sold}}</td>
+            <td><span class="metric-label" aria-hidden="true">Còn lại</span>{{t.available}}</td>
+            @if(editable()) {
+              <td class="ticket-controls">
+                <div class="ticket-actions">
+                  <button class="secondary" type="button" [attr.aria-label]="'Sửa ' + t.name" [disabled]="busy()" (click)="edit(t)">Sửa</button>
+                  <button type="button" [class.danger]="!t.paused" [attr.aria-describedby]="'tier-' + t.id"
+                          [disabled]="busy()" (click)="pause(t)">
+                    @if(!t.paused) { <etp-icon name="warning" tone="white"/> }
+                    {{t.paused ? 'Tiếp tục bán' : 'Tạm dừng bán'}}
+                  </button>
+                </div>
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+} @else if(!editing()){<div class="empty-state"><h3>Chưa có hạng vé</h3><p>Lưu thời gian và sức chứa ở bước Địa điểm, sau đó thêm hạng vé đầu tiên. Nhập giá 0 VNĐ để tạo vé miễn phí.</p>@if(!scheduleReady()){<button class="secondary" type="button" (click)="prepareDetails.emit()">Thiết lập thời gian và sức chứa</button>}</div>}
 @if(editing()){
 <section class="ticket-edit"><h3>{{selected?'Chỉnh sửa hạng vé':'Hạng vé mới'}}</h3><p class="small">* Bắt buộc. Thời gian theo {{event.timezone}}. Đóng bán không sau giờ bắt đầu sự kiện.</p>
 <form etpForm #ticketForm="ngForm" (ngSubmit)="save()" (input)="clearFeedback()" (change)="clearFeedback()"><div class="form-grid">

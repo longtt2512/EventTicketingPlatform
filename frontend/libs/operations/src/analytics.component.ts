@@ -22,5 +22,24 @@ export class AnalyticsComponent {private expanded=false;
  this.loading.set(true);this.error.set('');this.expanded=false;this.report.set(null);this.rows.set([]);this.more.set(false);
  this.api.summary(this.org,params).pipe(takeUntilDestroyed(this.destroy),finalize(()=>this.loading.set(false))).subscribe({next:r=>{this.report.set(r);this.displayedFilters=JSON.stringify([this.from,this.to,this.timezone,this.eventId]);this.applied={...params,snapshotId:r.snapshotId};this.page();},error:e=>this.error.set(operationError(e))});}
  page(){if(this.pageBusy()||!this.report())return;this.expanded=this.rows().length>0;this.pageBusy.set(true);this.error.set('');this.api.sales(this.org,{...this.applied,offset:String(this.rows().length)}).pipe(takeUntilDestroyed(this.destroy),finalize(()=>this.pageBusy.set(false))).subscribe({next:p=>{this.rows.update(rows=>[...rows,...p.data]);this.more.set(p.hasMore);this.total.set(p.total);},error:e=>this.error.set(operationError(e))});}
- export(){if(this.exporting()||!this.report())return;this.exporting.set(true);this.error.set('');this.api.csv(this.org,this.applied).pipe(takeUntilDestroyed(this.destroy),finalize(()=>this.exporting.set(false))).subscribe({next:blob=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='doanh-thu-'+this.report()!.snapshotId+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},error:e=>this.error.set(operationError(e))});}
+ export(): void {
+  const report = this.report();
+  if (this.exporting() || !report) return;
+  const filters = {...this.applied, snapshotId:report.snapshotId};
+  this.exporting.set(true);
+  this.error.set('');
+  this.api.csv(this.org, filters).pipe(
+   takeUntilDestroyed(this.destroy), finalize(() => this.exporting.set(false))
+  ).subscribe({
+   next: blob => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `doanh-thu-${filters.snapshotId}.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+   },
+   error: error => this.error.set(operationError(error))
+  });
+ }
 }

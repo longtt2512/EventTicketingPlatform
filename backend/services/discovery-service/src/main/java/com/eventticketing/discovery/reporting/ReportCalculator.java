@@ -100,10 +100,12 @@ public class ReportCalculator {
     var eventRows = json.createArrayNode();
     for (var event : events) {
       long eventQuota = 0, eventSold = 0, eventAvailable = 0;
+      boolean selling = "PUBLISHED".equals(event.path("status").asText()) && !event.path("cancellationPending").asBoolean();
       for (var type : event.path("ticketTypes")) {
         eventQuota = Math.addExact(eventQuota, type.path("quota").longValue());
         eventSold = Math.addExact(eventSold, type.path("sold").longValue());
-        eventAvailable = Math.addExact(eventAvailable, type.path("available").longValue());
+        if (selling && !type.path("paused").asBoolean() && "ON_SALE".equals(type.path("saleState").asText("ON_SALE")))
+          eventAvailable = Math.addExact(eventAvailable, type.path("available").longValue());
         reserved = Math.addExact(reserved, type.path("reserved").longValue());
       }
       quota = Math.addExact(quota, eventQuota);

@@ -31,7 +31,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.*;
 
-@SpringBootTest(properties = {"app.messaging.enabled=false", "spring.kafka.admin.auto-create=false", "app.mock.enabled=true", "app.mock.secret=synthetic-test-secret-at-least-32-characters", "app.mock-delivery-delay-ms=3600000", "app.reconciliation-delay-ms=3600000"})
+@SpringBootTest(properties = {"app.messaging.enabled=false", "spring.kafka.admin.auto-create=false", "app.mock.enabled=true", "app.mock.secret=synthetic-test-secret-at-least-32-characters", "app.reconciliation-delay-ms=3600000"})
 @AutoConfigureMockMvc
 @Testcontainers
 class CheckoutIntegrationTest {
@@ -58,6 +58,8 @@ class CheckoutIntegrationTest {
   @Autowired
   MockMvc mvc;
   @MockitoBean
+  MockDeliveryWorker deliveryWorker;
+  @MockitoBean
   CommerceClient commerce;
   @MockitoBean
   IdentityClient identity;
@@ -77,7 +79,7 @@ class CheckoutIntegrationTest {
 
   Attempt start() {
     UUID order = UUID.randomUUID(), id = UUID.randomUUID();
-    var o = new CommerceClient.Snapshot(order, actor, UUID.randomUUID(), UUID.randomUUID(), "Checkout fixture", "PENDING_PAYMENT", "PUBLISHED", 100000, "VND", Instant.now().plusSeconds(600), "NONE");
+    var o = new CommerceClient.Snapshot(order, actor, UUID.randomUUID(), UUID.randomUUID(), "Checkout fixture", "PENDING_PAYMENT", "PUBLISHED", 100000, "VND", Instant.now().plusSeconds(600), "PENDING", id, Instant.now().plusSeconds(600));
     when(commerce.read(order)).thenReturn(o);
     when(commerce.claim(eq(order), eq(actor), anyString())).thenReturn(new CommerceClient.Claim(id, o));
     return payments.start(order, actor, UUID.randomUUID().toString());
@@ -196,6 +198,46 @@ class CheckoutIntegrationTest {
       assertThatThrownBy(() -> qr(a)).hasMessageContaining("gián đoạn");
       assertThat(repo.get(a.id()).paymentMethod()).isNull();
     }
+  }
+
+  @Test
+  void bothMethodsRequireTheCurrentClaimAndEnoughTimeBeforeEventStart() {
+    var a = start();
+    var o = commerce.read(a.orderId());
+    assertThat(checkout.read(a.id(), actor).minimumSecondsByMethod()).containsEntry("QR", 6).containsEntry("CARD", 6);
+    for (var eventStatus : java.util.List.of("CANCELLED", "ONGOING", "COMPLETED", "PUBLISHED")) {
+      Instant deadline = eventStatus.equals("PUBLISHED") ? Instant.now().plusSeconds(5) : null;
+      when(commerce.read(a.orderId())).thenReturn(new CommerceClient.Snapshot(o.id(), actor, o.eventId(),
+          o.organizationId(), o.eventName(), o.status(), eventStatus, o.totalVnd(), o.currency(), o.expiresAt(),
+          "PENDING", a.id(), deadline));
+      assertThatThrownBy(() -> qr(a)).hasMessageContaining("thanh toán");
+      assertThatThrownBy(() -> checkout.select(a.id(), actor, new MethodSelection("CARD", "4242424242424242")))
+          .hasMessageContaining("thanh toán");
+      assertThat(repo.get(a.id()).paymentMethod()).isNull();
+      assertThat(repo.get(a.id()).availableAt()).isNull();
+    }
+    when(commerce.read(a.orderId())).thenReturn(new CommerceClient.Snapshot(o.id(), actor, o.eventId(),
+        o.organizationId(), o.eventName(), o.status(), "PUBLISHED", o.totalVnd(), o.currency(), o.expiresAt(),
+        "PENDING", UUID.randomUUID(), o.expiresAt()));
+    assertThatThrownBy(() -> qr(a)).hasMessageContaining("không còn");
+    assertThat(repo.get(a.id()).paymentMethod()).isNull();
+  }
+
+  @Test
+  void submissionUsesTheLatestDelayAndCapsQrLifetimeAtEventStart() {
+    var a = start();
+    var o = commerce.read(a.orderId());
+    Instant start = Instant.now().plusSeconds(60).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+    when(commerce.read(a.orderId())).thenReturn(new CommerceClient.Snapshot(o.id(), actor, o.eventId(),
+        o.organizationId(), o.eventName(), o.status(), o.eventStatus(), o.totalVnd(), o.currency(), o.expiresAt(),
+        "PENDING", a.id(), start));
+    put("QR_PAYMENT", "{\"status\":\"SUCCESS\",\"delaySeconds\":60}");
+    assertThatThrownBy(() -> qr(a)).hasMessageContaining("đủ thời gian");
+    put("QR_PAYMENT", "{\"status\":\"SUCCESS\",\"delaySeconds\":2}");
+    var selected = qr(a);
+    assertThat(selected.attempt().methodExpiresAt()).isEqualTo(start);
+    when(commerce.read(a.orderId())).thenThrow(new IllegalStateException("unavailable"));
+    assertThat(qr(a).attempt().availableAt()).isEqualTo(selected.attempt().availableAt());
   }
 
   @Test

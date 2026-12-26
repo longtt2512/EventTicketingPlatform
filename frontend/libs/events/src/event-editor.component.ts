@@ -46,9 +46,37 @@ export class EventEditorComponent {
  }
  save(next?:number){
   if(this.busy()||this.uploading())return;this.clearFeedback();
+  const event = this.event();
+  if (!event) return;
+  if (event.status === 'APPROVED' && !this.contentDirty()) {
+   if (next) this.navigate(next);
+   else this.message.set('Nội dung đã duyệt không thay đổi.');
+   return;
+  }
   for(const part of ['start','end'] as const){const error=eventDateError(this[part],part,this.start,this.input.timezone);if(error){this.form?.controls[part]?.setErrors({eventRule:error});this.form?.controls[part]?.markAsTouched();this.error.set(error);this.navigate(2);setTimeout(()=>document.getElementById('event-'+part)?.focus(),0);return;}}
-  if(!this.form?.valid){this.form?.form.markAllAsTouched();return;}let input:EventInput;try {input={...this.input,startAt:utcTime(this.start,this.input.timezone),endAt:utcTime(this.end,this.input.timezone)};}catch(e){this.error.set(eventError(e));return;}this.busy.set(true);
-  this.api.update(this.org,this.id,this.event()!.version,input).pipe(takeUntilDestroyed(this.destroy),finalize(()=>this.busy.set(false))).subscribe({next:e=>{this.accept(e);this.message.set('Đã lưu bản nháp.');if(next){this.message.set('');this.navigate(next);}},error:e=>this.error.set(eventError(e))});
+  if(!this.form?.valid){this.form?.form.markAllAsTouched();return;}
+  let input: EventInput;
+  try {
+   input = {
+    ...this.input,
+    startAt: utcTime(this.start, this.input.timezone, event.startAt),
+    endAt: utcTime(this.end, this.input.timezone, event.endAt)
+   };
+  } catch (error) {
+   this.error.set(eventError(error));
+   return;
+  }
+  this.busy.set(true);
+  this.api.update(this.org, this.id, event.version, input).pipe(
+   takeUntilDestroyed(this.destroy), finalize(() => this.busy.set(false))
+  ).subscribe({
+   next: saved => {
+    this.accept(saved);
+    if (next) this.navigate(next);
+    else this.message.set(saved.status === 'APPROVED' ? 'Nội dung đã duyệt không thay đổi.' : 'Đã lưu bản nháp.');
+   },
+   error: error => this.error.set(eventError(error))
+  });
  }
  async upload(event:Event,kind:'BANNER'|'GALLERY'){
   const element=event.target as HTMLInputElement,file=element.files?.[0];if(!file||this.uploading())return;this.uploading.set(true);this.clearFeedback();

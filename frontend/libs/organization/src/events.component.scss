@@ -6,19 +6,39 @@
 .create-event > p { grid-column: 1 / -1; margin: 0; }
 .organization-events { table-layout: fixed; min-width: 0; }
 .organization-events th:first-child { width: 50%; }
-.organization-events th:last-child { width: 168px; }
+.organization-events th:last-child { width: 184px; }
 .organization-events td:first-child a { font-weight: 600; overflow-wrap: anywhere; }
 .organization-events td:last-child { text-align: right; }
 .organization-events .button-link { white-space: nowrap; }
 .empty-events { margin: 0; color: var(--muted); }
 .staff-assignment { margin-block: 24px; }
 .staff-assignment summary { width: fit-content; min-height: 44px; padding-block: 12px; cursor: pointer; font-weight: 600; }
-.assignment-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 16px; align-items: start; margin-block: 20px; }
-.assignment-form > div { min-width: 0; }
-.assignment-form button { margin: 32px 0 0; }
+.assignment-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-block: 20px; }
+.assignment-form button { margin: 0; align-self: stretch; }
+.assignment-form select {
+  min-width: 0;
+  appearance: none;
+  padding-right: 40px;
+  background: white url('/assets/etp/icons/slate/chevron-down.svg') no-repeat right 12px center / 16px;
+}
+@media (min-width: 768px) {
+  .assignment-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    row-gap: 0;
+  }
+  .assignment-form > div {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: 1 / span 3;
+    min-width: 0;
+  }
+  .assignment-form label { align-self: end; }
+  .assignment-form button { grid-area: 2 / 3; }
+}
 @media (max-width: 767px) {
-  .create-event, .assignment-form { grid-template-columns: minmax(0, 1fr); }
-  .create-event button, .assignment-form button { margin: 0; width: 100%; }
+  .create-event { grid-template-columns: minmax(0, 1fr); }
+  .create-event button { margin: 0; width: 100%; }
+  .assignment-form button { width: 100%; }
   .organization-events th:first-child { width: 60%; }
   .organization-events th:last-child, .organization-events td:last-child { display: none; }
   .organization-events td, .organization-events th { padding-inline: 8px; }

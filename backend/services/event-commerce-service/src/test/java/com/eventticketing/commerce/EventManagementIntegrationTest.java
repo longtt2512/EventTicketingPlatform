@@ -119,6 +119,41 @@ class EventManagementIntegrationTest {
   }
 
   @Test
+  void unchangedSavesKeepTheApprovedRevisionPublishable() {
+    var ready = prepared(10);
+    var pending = service.command(org, ready.id(), actor, ready.version(), "submit", "", false);
+    var approved = service.command(org, ready.id(), actor, pending.version(), "approve", "Đạt", true);
+    var history = service.history(approved.id());
+    var unchanged = input("  Workshop  ", 10, approved.startAt(), approved.bannerMediaId());
+
+    assertThatThrownBy(() -> service.update(org, approved.id(), actor, pending.version(), unchanged))
+        .hasMessageContaining("Dữ liệu đã thay đổi");
+    assertThat(service.update(org, approved.id(), actor, approved.version(), unchanged)).isEqualTo(approved);
+    assertThat(service.update(org, approved.id(), actor, approved.version(), unchanged)).isEqualTo(approved);
+    var ticket = approved.ticketTypes().getFirst();
+    var sameTicket = new TicketInput(ticket.name(), null, ticket.price(), ticket.quota(),
+        ticket.saleStart(), ticket.saleEnd(), ticket.maxPerOrder());
+    assertThat(service.ticket(org, approved.id(), actor, ticket.version(), ticket.id(), sameTicket)).isEqualTo(approved);
+    assertThat(service.pause(org, approved.id(), actor, ticket.id(), ticket.version(), false)).isEqualTo(approved);
+    assertThat(service.history(approved.id())).isEqualTo(history);
+    assertThat(service.command(org, approved.id(), actor, approved.version(), "publish", "", false).status())
+        .isEqualTo("PUBLISHED");
+  }
+
+  @Test
+  void actualTicketChangeRequiresReviewAgain() {
+    var ready = prepared(10);
+    var pending = service.command(org, ready.id(), actor, ready.version(), "submit", "", false);
+    var approved = service.command(org, ready.id(), actor, pending.version(), "approve", "", true);
+    var ticket = approved.ticketTypes().getFirst();
+    var changed = new TicketInput(ticket.name(), ticket.description(), ticket.price() + 1, ticket.quota(),
+        ticket.saleStart(), ticket.saleEnd(), ticket.maxPerOrder());
+    var updated = service.ticket(org, approved.id(), actor, ticket.version(), ticket.id(), changed);
+    assertThat(updated.status()).isEqualTo("DRAFT");
+    assertThat(updated.version()).isEqualTo(approved.version() + 1);
+  }
+
+  @Test
   void publishedCoreIsLockedButPriceAndPausePreserveAllocations() {
     var e = publish(prepared(10));
     var ticket = e.ticketTypes().getFirst();

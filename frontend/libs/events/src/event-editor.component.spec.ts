@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { EventApi } from './event-api';
 import { EventEditorComponent } from './event-editor.component';
@@ -13,6 +13,37 @@ describe('Authoring recovery and feedback',()=>{
   const f=TestBed.createComponent(EventEditorComponent);f.detectChanges();tick();f.detectChanges();const c=f.componentInstance;api.update.and.returnValue(of({...draft,version:1}));
   expect(c.missing().some(i=>i.field==='event-terms'&&i.step===2)).toBeTrue();expect(f.nativeElement.querySelector('label[for="event-terms"] .required-marker')).not.toBeNull();
   c.save();expect(api.update).toHaveBeenCalled();expect(c.message()).toBe('Đã lưu bản nháp.');c.action('submit');expect(api.command).not.toHaveBeenCalled();expect(c.message()).toBe('');expect(c.error()).toContain('Bổ sung');f.destroy();tick();
+ }));
+ it('advances an approved event without writing a draft, but saves a real edit', fakeAsync(() => {
+   const approved: EventDetail = {
+     ...draft, status: 'APPROVED', version: 7,
+     startAt: '2099-01-01T03:48:23.123456Z', endAt: '2099-01-01T04:49:15Z'
+   };
+   api.detail.and.returnValue(of(approved));
+   api.update.and.returnValue(of({ ...approved, status: 'DRAFT', version: 8, name: 'Changed' }));
+   const navigate = spyOn(TestBed.inject(Router), 'navigate');
+   const fixture = TestBed.createComponent(EventEditorComponent);
+   fixture.detectChanges();
+   tick();
+   fixture.detectChanges();
+   const editor = fixture.componentInstance;
+   const next = fixture.nativeElement.querySelector('button[value="next"]') as HTMLButtonElement;
+   next.click();
+   expect(navigate).toHaveBeenCalledWith([], jasmine.objectContaining({queryParams: {step: 2}}));
+   expect(api.update).not.toHaveBeenCalled();
+   expect(fixture.nativeElement.querySelector('.form-footer').textContent).not.toContain('Đã lưu bản nháp');
+   expect(fixture.nativeElement.querySelector('.review-footer').textContent).toContain('Công khai sự kiện');
+
+   const name = fixture.nativeElement.querySelector('#event-title') as HTMLInputElement;
+   name.value = 'Changed';
+   name.dispatchEvent(new Event('input'));
+   next.click();
+   expect(api.update).toHaveBeenCalledOnceWith('org', 'event', 7, jasmine.objectContaining({
+     name: 'Changed', startAt: approved.startAt, endAt: approved.endAt
+   }));
+   expect(editor.event()?.status).toBe('DRAFT');
+   fixture.destroy();
+   tick();
  }));
  it('rejects fractional capacity without using a pattern attribute on a number input', fakeAsync(() => {
    const fixture = TestBed.createComponent(EventEditorComponent);

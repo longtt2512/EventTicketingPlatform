@@ -30,7 +30,7 @@ public class PaymentAdmin {
     String table = exceptions ? "exceptions" : "attempts", where = " where 1=1";
     var args = new ArrayList<Object>();
     if (status != null && !status.isBlank()) {
-      if (!(exceptions ? Set.of("OPEN", "IN_REVIEW", "RESOLVED") : Set.of("PENDING", "SUCCESS", "FAILED", "REFUNDED")).contains(status))
+      if (!(exceptions ? Set.of("OPEN", "IN_REVIEW", "RESOLVED") : Set.of("PENDING", "SUCCESS", "FAILED", "EXPIRED", "REFUNDED")).contains(status))
         throw invalid("Bộ lọc trạng thái không hợp lệ.");
       where += " and status=?";
       args.add(status);

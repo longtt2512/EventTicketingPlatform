@@ -97,6 +97,7 @@ class NotificationIntegrationTest {
     ticketNotifications.accept(body);
     assertThat(db.queryForObject("select count(*) from notification.ticket_deliveries where order_id=?", Integer.class, order)).isEqualTo(1);
     when(identity.read(customer)).thenReturn(new IdentityContact.Contact(customer, "fixture@example.test", "Fixture"));
+    when(sources.ticketStatus(order, customer)).thenReturn(new OperationsSources.TicketStatus("Ticket fixture", true));
     doThrow(new IllegalStateException("SMTP down")).when(mail).send(any(SimpleMailMessage.class));
     ticketWorker.deliver();
     assertThat(db.queryForObject("select delivered_at from notification.ticket_deliveries where order_id=?", java.sql.Timestamp.class, order)).isNull();
@@ -122,11 +123,11 @@ class NotificationIntegrationTest {
     var p = json.createObjectNode().put("kind", "REMINDER").put("eventId", event.toString()).put("userId", user.toString()).put("name", "Reminder fixture").put("startAt", "2030-01-01T12:00:00Z");
     operations.reminder(p);
     operations.reminder(p);
-    when(sources.reminderEligible(any())).thenReturn(false);
+    when(sources.reminderEligibility(any())).thenReturn(OperationsSources.Eligibility.WAITING);
     operationsWorker.deliver();
     verifyNoInteractions(mail);
     assertThat(db.queryForObject("select count(*) from notification.operations_deliveries where obligation_key=?", Integer.class, "reminder:" + event)).isEqualTo(1);
-    when(sources.reminderEligible(any())).thenReturn(true);
+    when(sources.reminderEligibility(any())).thenReturn(OperationsSources.Eligibility.ELIGIBLE);
     when(identity.read(user)).thenReturn(new IdentityContact.Contact(user, "reminder@example.test", "Fixture", "en"));
     db.update("update notification.operations_deliveries set available_at=now()-interval '1 second' where user_id=?", user);
     operationsWorker.deliver();
@@ -136,6 +137,76 @@ class NotificationIntegrationTest {
     verify(mail, times(1)).send(captured.capture());
     assertThat(captured.getValue().getSubject()).contains("coming up");
     assertThat(captured.getValue().getText()).contains("/account/orders").doesNotContain("ETP1.");
+  }
+
+  @Test
+  void terminalReminderStaysSkippedAfterPollingAndWorkerRetries() {
+    db.update("update notification.operations_deliveries set delivered_at=now()");
+    UUID event = UUID.randomUUID(), user = UUID.randomUUID();
+    var reminder = json.createObjectNode().put("kind", "REMINDER").put("eventId", event.toString())
+        .put("userId", user.toString()).put("name", "Obsolete reminder");
+    operations.reminder(reminder);
+    when(sources.reminderEligibility(any())).thenReturn(OperationsSources.Eligibility.CLOSED);
+    operationsWorker.deliver();
+    operations.reminder(reminder);
+    operationsWorker.deliver();
+    verify(sources, times(1)).reminderEligibility(any());
+    verifyNoInteractions(mail);
+    var row = db.queryForMap("select * from notification.operations_deliveries where user_id=?", user);
+    assertThat(row.get("skipped_at")).isNotNull();
+    assertThat(row.get("delivered_at")).isNull();
+    assertThat(row.get("attempts")).isEqualTo(0);
+  }
+
+  private void queueTicket(UUID order, UUID user, String type) throws Exception {
+    var data = Map.of("orderId", order, "customerId", user);
+    ticketNotifications.accept(json.writeValueAsString(Map.of("eventId", UUID.randomUUID(),
+        "producer", "ticket-admission", "eventType", "ticket.order." + type + ".v1",
+        "eventVersion", 1, "payload", data)));
+  }
+
+  @Test
+  void delayedReadyAfterCancellationIsSkippedAndLegacyCancellationUsesTheActualEventName() throws Exception {
+    db.update("update notification.ticket_deliveries set delivered_at=now()");
+    UUID order = UUID.randomUUID(), user = UUID.randomUUID();
+    when(identity.read(user)).thenReturn(new IdentityContact.Contact(user, "fixture@example.test", "Fixture", "en"));
+    when(sources.ticketStatus(order, user)).thenReturn(new OperationsSources.TicketStatus("Hòa nhạc", false));
+    queueTicket(order, user, "cancelled");
+    db.update("update notification.ticket_deliveries set event_name='Sự kiện của bạn' where order_id=?", order);
+    ticketWorker.deliver();
+    queueTicket(order, user, "ready");
+    ticketWorker.deliver();
+    ticketWorker.deliver();
+    var captured = org.mockito.ArgumentCaptor.forClass(SimpleMailMessage.class);
+    verify(mail, times(1)).send(captured.capture());
+    assertThat(captured.getValue().getSubject()).contains("Event cancelled");
+    assertThat(captured.getValue().getText()).contains("Event: Hòa nhạc", order.toString()).doesNotContain("Sự kiện của bạn");
+    var row = db.queryForMap("select * from notification.ticket_deliveries where order_id=? and kind='READY'", order);
+    assertThat(row.get("skipped_at")).isNotNull();
+    assertThat(row.get("delivered_at")).isNull();
+  }
+
+  @Test
+  void englishConfirmationAndTicketReadyRecoverWhenAdmissionWasUnavailable() throws Exception {
+    db.update("update notification.email_deliveries set delivered_at=now()");
+    db.update("update notification.ticket_deliveries set delivered_at=now()");
+    UUID order = UUID.randomUUID();
+    String confirmation = body(UUID.randomUUID(), order, "CONFIRMED");
+    UUID user = UUID.fromString(json.readTree(confirmation).at("/payload/customerId").asText());
+    notifications.accept(confirmation);
+    queueTicket(order, user, "ready");
+    when(identity.read(user)).thenReturn(new IdentityContact.Contact(user, "fixture@example.test", "Fixture", "en"));
+    when(sources.ticketStatus(order, user)).thenThrow(new IllegalStateException("Offline"))
+        .thenReturn(new OperationsSources.TicketStatus("Synthetic event", true));
+    worker.deliver();
+    ticketWorker.deliver();
+    db.update("update notification.ticket_deliveries set available_at=now() where order_id=?", order);
+    ticketWorker.deliver();
+    var captured = org.mockito.ArgumentCaptor.forClass(SimpleMailMessage.class);
+    verify(mail, times(2)).send(captured.capture());
+    assertThat(captured.getAllValues().getFirst().getText()).contains("Your order has been confirmed", "100000 VND");
+    assertThat(captured.getValue().getSubject()).contains("e-tickets are ready");
+    assertThat(captured.getValue().getText()).contains("Sign in", "Event: Synthetic event", order.toString());
   }
 
   @Test

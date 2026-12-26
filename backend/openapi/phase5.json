@@ -2462,6 +2462,11 @@
           "eligible": {
             "type": "boolean"
           },
+          "existingSettlementId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Existing settlement for this event when a new request is blocked by ALREADY_CLAIMED."
+          },
           "paymentFingerprint": {
             "type": "string"
           },

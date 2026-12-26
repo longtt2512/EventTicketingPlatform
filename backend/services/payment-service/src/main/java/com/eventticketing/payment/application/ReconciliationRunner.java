@@ -42,7 +42,7 @@ public class ReconciliationRunner {
     var ids = db.queryForList("select id from payment.attempts where status='PENDING' order by updated_at,id limit 100", UUID.class);
     for (UUID id : ids) {
       provider.query(id);
-      db.update("update payment.attempts set updated_at=clock_timestamp() where id=?", id);
+      db.update("update payment.attempts set updated_at=clock_timestamp() where id=? and status='PENDING'", id);
     }
     return ids.size();
   }

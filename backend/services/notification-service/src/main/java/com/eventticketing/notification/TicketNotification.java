@@ -29,7 +29,7 @@ public class TicketNotification {
     var p = e.required("payload");
     UUID message = UUID.fromString(e.required("eventId").asText()), order = UUID.fromString(p.required("orderId").asText()), customer = UUID.fromString(p.required("customerId").asText());
     if (db.update("insert into notification.inbox(id) values (?) on conflict do nothing", message) == 0) return;
-    db.update("insert into notification.ticket_deliveries(order_id,kind,customer_id,event_name) values (?,?,?,?) on conflict do nothing", order, type.contains("ready") ? "READY" : "CANCELLED", customer, p.path("eventName").asText("Sự kiện của bạn"));
+    db.update("insert into notification.ticket_deliveries(order_id,kind,customer_id,event_name) values (?,?,?,?) on conflict do nothing", order, type.contains("ready") ? "READY" : "CANCELLED", customer, p.path("eventName").asText(""));
   }
 }
 

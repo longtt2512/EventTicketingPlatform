@@ -25,8 +25,13 @@ public class MockProvider {
   private final ReceiptService receipts;
   private final MockProperties config;
   private final ObjectMapper json;
+  private final FinancialLedger financial;
+  private final PaymentFacts facts;
 
-  public MockProvider(JdbcTemplate db, PaymentRepository repo, ReceiptService receipts, MockProperties config, ObjectMapper json) {
+  public MockProvider(JdbcTemplate db, PaymentRepository repo, ReceiptService receipts, MockProperties config,
+                      ObjectMapper json, FinancialLedger financial, PaymentFacts facts) {
+    this.financial = financial;
+    this.facts = facts;
     this.db = db;
     this.repo = repo;
     this.receipts = receipts;
@@ -42,8 +47,9 @@ public class MockProvider {
   @Transactional
   public Attempt choose(UUID id, UUID actor, String scenario, boolean admin) {
     repo.owner(id, actor, admin);
-    var a = repo.get(id);
     var row = db.queryForList("select * from payment.mock_sessions where attempt_id=? for update", id).getFirst();
+    var a = repo.get(id);
+    if ("EXPIRED".equals(a.status())) throw invalid("Phiên thanh toán đã hết hạn.");
     if (row.get("scenario") != null && !"UNKNOWN".equals(row.get("scenario"))) {
       if (scenario.equals(row.get("scenario"))) return a;
       throw invalid("Kịch bản đã được chọn. Kiểm tra kết quả giao dịch trước khi tiếp tục.");
@@ -60,8 +66,41 @@ public class MockProvider {
     return repo.get(id);
   }
 
+  @Transactional
   public void query(UUID id) {
+    var attempt = repo.get(id);
+    if (attempt.status().equals("PENDING") && attempt.scenario() == null
+        && attempt.paymentMethod() == null && !attempt.expiresAt().isAfter(Instant.now())) {
+      closeUnused(attempt.orderId(), id);
+      return;
+    }
     deliver(id, true);
+  }
+
+  // A terminal order or expired hold is only a trigger. The provider must also
+  // prove that no method, scheduled outcome or transaction ever existed.
+  @Transactional
+  public void closeUnused(UUID orderId, UUID id) {
+    var events = db.queryForList("select event_id from payment.attempts where id=? and order_id=? and status='PENDING'",
+        UUID.class, id, orderId);
+    if (events.isEmpty()) return;
+    UUID event = events.getFirst();
+    financial.lock(event);
+    int closed = db.update("""
+        update payment.mock_sessions m set status='EXPIRED'
+        where m.attempt_id=? and m.status='PENDING' and m.payment_method is null and m.scenario is null
+          and m.available_at is null and m.paid_at is null and m.delivered_at is null
+          and exists (select 1 from payment.attempts a where a.id=m.attempt_id and a.status='PENDING')
+          and not exists (select 1 from payment.transactions t where t.attempt_id=m.attempt_id or t.reference=m.reference)
+        """, id);
+    if (closed == 0) return;
+    db.update("""
+        update payment.attempts set status='EXPIRED', result='EXPIRED',
+          outcome_at=clock_timestamp(), updated_at=clock_timestamp() where id=?
+        """, id);
+    repo.audit(id, null, "CHECKOUT_EXPIRED", "Unused local provider session closed without a transaction");
+    facts.emit(orderId, "expired", Map.of("attemptId", id, "orderId", orderId, "status", "EXPIRED"));
+    financial.changed(event);
   }
 
   public void deliver(UUID id, boolean query) {

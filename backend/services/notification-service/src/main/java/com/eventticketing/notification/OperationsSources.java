@@ -37,8 +37,28 @@ public class OperationsSources {
     throw new IllegalStateException("Reminder policy unavailable");
   }
 
-  public boolean reminderEligible(JsonNode p) {
-    String query = "?eventId=" + p.path("eventId").asText() + "&userId=" + p.path("userId").asText();
-    return read("commerce", "/internal/notifications/reminder-check" + query + "&hours=" + hours()).path("eligible").asBoolean() && read("admission", "/internal/notifications/reminder-check" + query).path("eligible").asBoolean();
+  public enum Eligibility { ELIGIBLE, WAITING, CLOSED }
+
+  public Eligibility reminderEligibility(JsonNode p) {
+    String query = "/internal/notifications/reminder-check?eventId=" + p.required("eventId").asText()
+        + "&userId=" + p.required("userId").asText();
+    var order = eligibility(read("commerce", query + "&hours=" + hours()));
+    if (order != Eligibility.ELIGIBLE) return order;
+    return eligibility(read("admission", query));
+  }
+
+  private Eligibility eligibility(JsonNode response) {
+    if (response.path("terminal").asBoolean()) return Eligibility.CLOSED;
+    return response.path("eligible").asBoolean() ? Eligibility.ELIGIBLE : Eligibility.WAITING;
+  }
+
+  public record TicketStatus(String eventName, boolean ready) {}
+
+  public TicketStatus ticketStatus(UUID order, UUID user) {
+    var result = read("admission", "/internal/notifications/ticket-check?orderId=" + order + "&userId=" + user);
+    String name = result.path("eventName").asText("");
+    if (name.isBlank() || !result.path("ready").isBoolean())
+      throw new IllegalStateException("Ticket status unavailable");
+    return new TicketStatus(name, result.path("ready").asBoolean());
   }
 }

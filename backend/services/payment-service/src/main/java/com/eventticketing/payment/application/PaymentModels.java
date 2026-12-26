@@ -19,7 +19,8 @@ public final class PaymentModels {
                                 @Size(max = 23) String cardNumber) {
   }
 
-  public record CheckoutSession(Attempt attempt, Instant serverTime, String qrDataUri) {
+  public record CheckoutSession(Attempt attempt, Instant serverTime, String qrDataUri,
+                                Map<String, Integer> minimumSecondsByMethod) {
   }
 
   public record Receipt(@NotNull UUID deliveryId, @NotBlank String provider, @NotBlank String merchant,

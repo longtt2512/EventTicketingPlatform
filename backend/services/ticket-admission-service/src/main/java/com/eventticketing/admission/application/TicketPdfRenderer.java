@@ -7,6 +7,8 @@ import java.time.format.DateTimeFormatter;
 import java.time.ZoneId;
 import java.util.*;
 
+import org.apache.fontbox.ttf.TTFParser;
+import org.apache.pdfbox.io.RandomAccessReadBuffer;
 import org.apache.pdfbox.pdmodel.*;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.*;
@@ -16,8 +18,14 @@ import org.springframework.stereotype.Component;
 @Component
 public class TicketPdfRenderer {
   public byte[] render(Ticket t) {
-    try (var doc = new PDDocument(); var fontStream = getClass().getResourceAsStream("/fonts/BeVietnamPro-Regular.ttf"); var out = new ByteArrayOutputStream()) {
-      var font = PDType0Font.load(doc, Objects.requireNonNull(fontStream));
+    try (var doc = new PDDocument();
+         var fontStream = getClass().getResourceAsStream("/fonts/BeVietnamPro-Regular.ttf");
+         var data = new RandomAccessReadBuffer(Objects.requireNonNull(fontStream));
+         var typeface = new TTFParser().parse(data);
+         var out = new ByteArrayOutputStream()) {
+      // Preserve the individual characters of identifiers, including consecutive f's.
+      typeface.setEnableGsub(false);
+      var font = PDType0Font.load(doc, typeface, true);
       var page = new PDPage(PDRectangle.A4);
       doc.addPage(page);
       try (var c = new PDPageContentStream(doc, page)) {

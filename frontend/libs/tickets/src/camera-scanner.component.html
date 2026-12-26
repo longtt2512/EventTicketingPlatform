@@ -1,0 +1,39 @@
+<div class="camera-actions">
+  @if (!active()) {
+    <button type="button" [disabled]="starting() || reading()" (click)="start()">
+      <etp-icon name="camera" tone="white"/>
+      {{ starting() ? 'Đang mở camera…' : 'Bật camera' }}
+    </button>
+  } @else {
+    <button type="button" class="secondary" (click)="stop()">Tắt camera</button>
+  }
+  <input #ticketFile hidden type="file" accept="application/pdf,image/png,image/jpeg,image/webp"
+         (change)="readFile(ticketFile)">
+  <button type="button" class="secondary" aria-describedby="ticket-file-hint"
+          [disabled]="reading()" (click)="chooseFile(ticketFile)">
+    <etp-icon name="upload"/>
+    {{ reading() ? 'Đang đọc vé…' : 'Tải vé lên' }}
+  </button>
+  @if (devices().length > 1) {
+    <label for="camera-select">Camera</label>
+    <select id="camera-select" [(ngModel)]="deviceId" [disabled]="reading()" (change)="changeCamera()">
+      @for (device of devices(); track device.deviceId) {
+        <option [value]="device.deviceId">{{ device.label || 'Camera ' + ($index + 1) }}</option>
+      }
+    </select>
+  }
+</div>
+<p class="small" id="ticket-file-hint">Chọn vé PDF hoặc ảnh QR (PNG, JPG, WebP). Vé hợp lệ sẽ được check-in ngay.</p>
+@if (error()) {
+  <p class="notice error" role="alert">{{ error() }}</p>
+}
+<div class="camera-frame" [class.camera-active]="active()">
+  <span class="scanner-instruction">Đưa mã QR của vé vào khung hình</span>
+  <video #video muted playsinline aria-label="Hình ảnh camera quét vé"></video>
+  <div class="scanner-reticle" aria-hidden="true"></div>
+  @if (!active()) {
+    <div class="camera-placeholder">
+      <p role="status">{{ reading() ? 'Đang đọc mã QR từ tệp…' : 'Camera chưa bật' }}</p>
+    </div>
+  }
+</div>

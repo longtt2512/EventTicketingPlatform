@@ -3,10 +3,12 @@ package com.eventticketing.payment.application;
 import static com.eventticketing.payment.application.PaymentModels.*;
 import static com.eventticketing.payment.application.PaymentRepository.*;
 
+import com.eventticketing.payment.infrastructure.CommerceClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -20,11 +22,13 @@ public class CheckoutService {
   private final JdbcTemplate db;
   private final PaymentRepository repo;
   private final CheckoutConfiguration configuration;
+  private final CommerceClient commerce;
   private final MockProvider provider;
   private final ObjectMapper json;
 
   public CheckoutService(JdbcTemplate db, PaymentRepository repo, CheckoutConfiguration configuration,
-                         MockProvider provider, ObjectMapper json) {
+                         MockProvider provider, CommerceClient commerce, ObjectMapper json) {
+    this.commerce = commerce;
     this.db = db;
     this.repo = repo;
     this.configuration = configuration;
@@ -48,17 +52,26 @@ public class CheckoutService {
         throw invalid("Giao dịch đang được xử lý bằng phương thức đã chọn. Vui lòng xem kết quả trước khi thử lại.");
       return view(id); // Reload/retry never resets the result, delay or lifetime.
     }
-    Instant now = Instant.now();
-    if (!a.status().equals("PENDING") || a.scenario() != null || !a.expiresAt().isAfter(now))
+    if (!a.status().equals("PENDING") || a.scenario() != null || !a.expiresAt().isAfter(Instant.now()))
       throw invalid("Giao dịch không còn nhận thanh toán. Vui lòng quay lại đơn hàng để kiểm tra.");
     String number = input.cardNumber() == null ? "" : input.cardNumber().replace(" ", "");
     if (input.method().equals("CARD") && !number.matches("[0-9]{16}"))
       throw invalid("Vui lòng nhập số thẻ gồm 16 chữ số.");
     if (input.method().equals("QR") && !number.isEmpty()) throw invalid("Thanh toán QR không yêu cầu thông tin thẻ.");
     var outcome = configuration.read(input.method(), number);
-    Instant deadline = now.plusSeconds(outcome.lifetimeSeconds());
-    if (deadline.isAfter(a.expiresAt())) deadline = a.expiresAt();
+    var order = commerce.read(a.orderId());
+    if (!actor.equals(order.customerId()) || !id.equals(order.activeAttemptId())
+        || !"PENDING_PAYMENT".equals(order.status()) || !"PENDING".equals(order.paymentStatus())
+        || !"PUBLISHED".equals(order.eventStatus()) || order.paymentDeadline() == null)
+      throw invalid("Đơn hàng hoặc sự kiện không còn nhận thanh toán. Vui lòng xem trạng thái đơn hàng.");
+
+    Instant now = Instant.now();
+    Instant cutoff = order.paymentDeadline().isBefore(a.expiresAt()) ? order.paymentDeadline() : a.expiresAt();
+    if (!now.plusSeconds(configuration.minimumSeconds(outcome)).isBefore(cutoff))
+      throw invalid("Không còn đủ thời gian để hoàn tất thanh toán trước khi hết hạn giữ vé hoặc sự kiện bắt đầu.");
     Instant due = now.plusSeconds(outcome.delaySeconds());
+    Instant deadline = now.plusSeconds(outcome.lifetimeSeconds());
+    if (deadline.isAfter(cutoff)) deadline = cutoff;
     if (!due.isBefore(deadline)) {
       due = deadline;
       outcome = new CheckoutConfiguration.Outcome("FAILED", outcome.delaySeconds(), outcome.lifetimeSeconds(),
@@ -90,6 +103,7 @@ public class CheckoutService {
       UUID token = db.queryForObject("select qr_token from payment.mock_sessions where attempt_id=?", UUID.class, id);
       qr = PaymentQr.dataUri(token);
     }
-    return new CheckoutSession(a, now, qr);
+    boolean selecting = a.status().equals("PENDING") && a.paymentMethod() == null && a.scenario() == null;
+    return new CheckoutSession(a, now, qr, selecting ? configuration.minimumSecondsByMethod() : Map.of());
   }
 }

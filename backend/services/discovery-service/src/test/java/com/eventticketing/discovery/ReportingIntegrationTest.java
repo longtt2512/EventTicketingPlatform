@@ -101,6 +101,25 @@ class ReportingIntegrationTest {
   }
 
   @Test
+  void cancellationRemovesSaleableSeatsWithoutChangingCapacityOrSales() {
+    var state = json.createObjectNode().put("id", event.toString()).put("name", "Workshop")
+        .put("organizationId", org.toString()).put("status", "PUBLISHED").put("capacity", 100);
+    state.putArray("ticketTypes").addObject().put("quota", 30).put("sold", 2)
+        .put("available", 28).put("saleState", "ON_SALE");
+    projection.upsert("EVENT", event, org, event, 2, state);
+    var open = service.snapshot(org, actor, filter(), null);
+    assertThat(open.at("/metrics/availableCurrent").longValue()).isEqualTo(28);
+    state.put("status", "CANCELLED");
+    projection.upsert("EVENT", event, org, event, 3, state);
+    var cancelled = service.snapshot(org, actor, filter(), null);
+    assertThat(cancelled.at("/metrics/availableCurrent").longValue()).isZero();
+    assertThat(cancelled.at("/events/0/available").longValue()).isZero();
+    assertThat(cancelled.at("/events/0/quota").longValue()).isEqualTo(30);
+    assertThat(cancelled.at("/events/0/sold").longValue()).isEqualTo(2);
+    assertThat(cancelled.at("/events/0/capacity").longValue()).isEqualTo(100);
+  }
+
+  @Test
   void zeroSalesAndNoAttemptsHaveNoInventedSuccessRate() {
     // BRS-T44: a missing denominator is N/A, not zero or a fabricated 100%.
     var view = service.snapshot(org, actor, filter(), null);

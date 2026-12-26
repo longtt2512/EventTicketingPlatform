@@ -14,8 +14,10 @@ export const dateTime=(value:string|null,timezone='Asia/Ho_Chi_Minh')=>value?new
 export function localTime(value:string|null,timezone='Asia/Ho_Chi_Minh'):string {
  if(!value)return '';const parts=new Intl.DateTimeFormat('sv-SE',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value));return parts.replace(' ','T');
 }
-export function utcTime(value:string,timezone='Asia/Ho_Chi_Minh'):string|null {
+export function utcTime(value:string,timezone='Asia/Ho_Chi_Minh',original?:string|null):string|null {
  if(!value)return null;
+ // The editor shows minutes. Preserve the stored instant when that field is unchanged.
+ if(original && localTime(original,timezone)===value)return original;
  const desired=Date.parse(value+':00Z');let candidate=desired;
  for(let i=0;i<3;i++){
   const rendered=localTime(new Date(candidate).toISOString(),timezone);

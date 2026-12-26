@@ -20,6 +20,6 @@ public class PaymentMessaging {
 
   @Bean
   KafkaAdmin.NewTopics paymentTopics() {
-    return new KafkaAdmin.NewTopics(java.util.stream.Stream.of("payment.payment.financial-updated.v1", "event.order.payment-result.v1", "event.event.cancelled.v1", "payment.payment.succeeded.v1", "payment.payment.failed.v1", "payment.payment.refunded.v1", "payment.payment.exception-opened.v1").distinct().flatMap(t -> java.util.stream.Stream.of(t, t + ".dlt")).map(t -> TopicBuilder.name(t).partitions(1).replicas(1).build()).toArray(org.apache.kafka.clients.admin.NewTopic[]::new));
+    return new KafkaAdmin.NewTopics(java.util.stream.Stream.of("payment.payment.financial-updated.v1", "event.order.payment-result.v1", "event.order.expired.v1", "event.order.cancelled.v1", "event.event.cancelled.v1", "payment.payment.succeeded.v1", "payment.payment.failed.v1", "payment.payment.expired.v1", "payment.payment.refunded.v1", "payment.payment.exception-opened.v1").distinct().flatMap(t -> java.util.stream.Stream.of(t, t + ".dlt")).map(t -> TopicBuilder.name(t).partitions(1).replicas(1).build()).toArray(org.apache.kafka.clients.admin.NewTopic[]::new));
   }
 }

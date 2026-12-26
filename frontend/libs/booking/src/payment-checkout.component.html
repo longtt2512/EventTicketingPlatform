@@ -5,7 +5,9 @@
  @if(error()){<div class="notice error" role="alert"><p>{{error()}}</p><button type="button" class="secondary" (click)="load()" [disabled]="loading()||busy()">Kiểm tra lại</button></div>}
  <div class="purchase-layout payment-method-layout">
   <section class="panel payment-panel" aria-label="Phương thức thanh toán">
-   @if(!s.attempt.paymentMethod&&!s.attempt.scenario&&remaining()>0){
+   @if(!order()&&loading()){
+    <p role="status">Đang kiểm tra đơn hàng…</p>
+   }@else if(canSelect&&remaining()>0){
     <h2>Bạn muốn thanh toán bằng cách nào?</h2>
     <p class="muted">Chọn phương thức phù hợp để hoàn tất đặt vé.</p>
     <form (ngSubmit)="submit()">
@@ -18,8 +20,14 @@
       <div class="card-entry"><label for="payment-card">Số thẻ</label><input id="payment-card" name="cardNumber" type="text" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000 0000" maxlength="23" [(ngModel)]="cardNumber" [disabled]="busy()" [attr.aria-invalid]="submitted&&!validCard?'true':null" [attr.aria-describedby]="submitted&&!validCard?'card-error':null">
       @if(submitted&&!validCard){<p id="card-error" class="field-error" role="alert">Nhập đủ 16 chữ số trên thẻ.</p>}</div>
      }
-     <button class="payment-submit" type="submit" [disabled]="busy()||loading()||remaining()<=0">{{busy()?'Đang xử lý…':method==='QR'?'Hiển thị mã QR':'Thanh toán '+money(s.attempt.expectedAmount)}}</button>
+     @if(methodWarning){<p class="notice error" role="alert">{{methodWarning}}</p>}
+     <button class="payment-submit" type="submit" [disabled]="busy()||loading()||!!methodWarning||remaining()<=0">{{busy()?'Đang xử lý…':method==='QR'?'Hiển thị mã QR':'Thanh toán '+money(s.attempt.expectedAmount)}}</button>
     </form>
+   }@else if(!s.attempt.paymentMethod&&!s.attempt.scenario&&!canSelect){
+    <div class="payment-wait"><h2>Đơn hàng chưa thể thanh toán</h2>
+     <p>Hãy kiểm tra trạng thái đơn hàng và thời gian mở bán của sự kiện.</p>
+     <a class="button-link secondary" [routerLink]="['/payment/result',s.attempt.orderId]">Xem trạng thái đơn</a>
+    </div>
    }@else if(remaining()<=0&&s.attempt.status==='PENDING'){
     <div class="payment-wait"><etp-icon name="clock" tone="indigo"/><h2>Đã hết thời gian thanh toán</h2><p>Đang kiểm tra kết quả cuối cùng. Bạn có thể quay lại đơn hàng để xem trạng thái và thử lại.</p><a class="button-link secondary" [routerLink]="['/payment/result',s.attempt.orderId]">Xem trạng thái đơn</a></div>
    }@else if(s.attempt.paymentMethod==='QR'){

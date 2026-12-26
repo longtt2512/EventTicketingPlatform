@@ -119,6 +119,10 @@ class SettlementIntegrationTest {
     var a = service.request(org, actor, key, input);
     var b = service.request(org, actor, key, input);
     assertThat(a.path("id")).isEqualTo(b.path("id"));
+    var claimed = service.preview(org, event, actor);
+    assertThat(claimed.path("eligible").asBoolean()).isFalse();
+    assertThat(claimed.path("existingSettlementId")).isEqualTo(a.path("id"));
+    assertThat(claimed.path("reasons").has("ALREADY_CLAIMED")).isTrue();
     assertThat(db.queryForObject("select count(*) from finance.settlement_items", Integer.class)).isEqualTo(1);
     assertThatThrownBy(this::request).extracting(e -> ((ApiException) e).getCode()).isEqualTo("ALREADY_CLAIMED");
   }
@@ -198,6 +202,10 @@ class SettlementIntegrationTest {
     completion.complete(id);
     completion.complete(id);
     assertThat(repo.get(id).path("status").asText()).isEqualTo("SETTLED");
+    var preview = service.preview(org, event, actor);
+    assertThat(preview.path("eligible").asBoolean()).isFalse();
+    assertThat(preview.path("existingSettlementId").asText()).isEqualTo(id.toString());
+    assertThat(preview.at("/reasons/ALREADY_CLAIMED").asText()).contains("hoàn tất");
     assertThat(db.queryForObject("select count(*) from finance.audit where resource_id=? and action='SETTLEMENT_COMPLETED'", Integer.class, id)).isEqualTo(1);
     assertThatThrownBy(() -> service.fail(id, actor, version(id), "Đã trả không được trả lại", false)).hasMessageContaining("quyết định");
   }

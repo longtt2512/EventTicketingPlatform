@@ -42,7 +42,19 @@ public class SettlementService {
   }
 
   public ObjectNode preview(UUID org, UUID event, UUID actor) {
-    return eligibility.evaluate(org, event, actor, false);
+    var preview = eligibility.evaluate(org, event, actor, false);
+    var existing = repo.db().queryForList("""
+        select id,status from finance.settlements where event_id=? and organization_id=?
+        """, event, org);
+    if (!existing.isEmpty()) {
+      var batch = existing.getFirst();
+      preview.put("eligible", false);
+      preview.put("existingSettlementId", batch.get("id").toString());
+      String reason = "SETTLED".equals(batch.get("status"))
+          ? "Sự kiện đã hoàn tất đối soát." : "Sự kiện đã có yêu cầu đối soát.";
+      preview.withObject("/reasons").put("ALREADY_CLAIMED", reason);
+    }
+    return preview;
   }
 
   public ObjectNode read(UUID org, UUID id, UUID actor) {

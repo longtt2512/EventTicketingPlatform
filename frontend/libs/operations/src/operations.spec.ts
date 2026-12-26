@@ -8,8 +8,36 @@ import { SettlementsComponent } from './settlements.component';
 import { OperationsApi } from './operations-api';
 import { amount,percentage } from './operation-models';
 const config={version:2,current:{id:'config',mode:'PERCENTAGE',rateBps:500,fixedFeeVnd:null,effectiveAt:'2026-11-20T00:00:00Z',version:2,reason:'Initial'}};
-function setup(component:unknown){TestBed.configureTestingModule({imports:[component as typeof AnalyticsComponent],providers:[provideHttpClient(),provideHttpClientTesting(),provideRouter([]),{provide:ActivatedRoute,useValue:{snapshot:{paramMap:convertToParamMap({})}}}]});return TestBed.inject(HttpTestingController);}
+function setup(component:unknown,params:Record<string,string>={}){TestBed.configureTestingModule({imports:[component as typeof AnalyticsComponent],providers:[provideHttpClient(),provideHttpClientTesting(),provideRouter([]),{provide:ActivatedRoute,useValue:{snapshot:{paramMap:convertToParamMap(params)}}}]});return TestBed.inject(HttpTestingController);}
 describe('Operations money and report consistency',()=>{
+ for (const loaded of [false, true]) {
+  it('downloads the original CSV while a replacement report is ' + (loaded ? 'loaded' : 'pending'), () => {
+   const http = setup(AnalyticsComponent);
+   const fixture = TestBed.createComponent(AnalyticsComponent);
+   const report = fixture.componentInstance;
+   const downloaded: string[] = [];
+   spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function(this: HTMLAnchorElement) {
+    downloaded.push(this.download);
+   });
+   const summary = (id:string) => {
+    http.expectOne(r => r.url.endsWith('/reports/summary')).flush({snapshotId:id, series:[], metrics:{}});
+    http.expectOne(r => r.url.endsWith('/reports/sales')).flush({data:[], total:0, hasMore:false});
+   };
+   summary('original');
+   report.export();
+   const csv = http.expectOne(r => r.url.endsWith('/reports/sales.csv'));
+   expect(csv.request.params.get('snapshotId')).toBe('original');
+   report.eventId = 'other';
+   report.load();
+   if (loaded) summary('replacement');
+   csv.flush(new Blob(['original']));
+   expect(downloaded).toEqual(['doanh-thu-original.csv']);
+   expect(report.exporting()).toBeFalse();
+   if (!loaded) summary('replacement');
+   http.verify();
+   fixture.destroy();
+  });
+ }
  it('distinguishes missing money, real zero and unavailable rates',()=>{expect(amount(null)).toContain('Chưa đủ');expect(amount(0)).toContain('0');expect(amount(0)).not.toContain('Miễn phí');expect(percentage(null)).toBe('Chưa có dữ liệu');expect(percentage(0)).toBe('0%');});
  it('paginates the saved snapshot even when the form is edited',()=>{const http=setup(AnalyticsComponent),f=TestBed.createComponent(AnalyticsComponent),c=f.componentInstance;const request=http.expectOne(r=>r.url.endsWith('/reports/summary'));expect(request.request.params.get('timezone')).toBe('Asia/Ho_Chi_Minh');request.flush({snapshotId:'frozen',series:[],metrics:{},filters:{timezone:'Asia/Ho_Chi_Minh'}});const first=http.expectOne(r=>r.url.endsWith('/reports/sales'));expect(first.request.params.get('snapshotId')).toBe('frozen');const original=first.request.params.get('from');first.flush({data:[{orderId:'first'}],total:22,hasMore:true});c.from='2000-01-01T00:00';c.page();const next=http.expectOne(r=>r.url.endsWith('/reports/sales'));expect(next.request.params.get('from')).toBe(original);expect(next.request.params.get('offset')).toBe('1');next.flush({data:[],total:22,hasMore:false});expect(c.total()).toBe(22);http.verify();f.destroy();});
  it('rejects inverted dates without requesting a replacement report',()=>{const http=setup(AnalyticsComponent),f=TestBed.createComponent(AnalyticsComponent);http.expectOne(r=>r.url.endsWith('/reports/summary')).flush({detail:'Unavailable'},{status:503,statusText:'Unavailable'});f.componentInstance.from='2026-11-22T00:00';f.componentInstance.to='2026-11-20T00:00';f.componentInstance.load();expect(f.componentInstance.error()).toContain('trước');http.expectNone(r=>r.url.endsWith('/reports/summary'));http.verify();f.destroy();});
@@ -20,6 +48,27 @@ describe('Commission confirmation and recovery',()=>{
  it('rejects fractional VND and rates beyond precision before confirmation',()=>{const http=setup(CommissionComponent),f=TestBed.createComponent(CommissionComponent),c=f.componentInstance;http.expectOne('/api/v1/admin/commission-config').flush(config);http.expectOne('/api/v1/admin/commission-config/history').flush({data:[],hasMore:false,nextCursor:null});c.mode='FIXED_AMOUNT';c.value=1.5;c.reason='Invalid fee';c.save();expect(c.confirmation.current()).toBeNull();c.mode='PERCENTAGE';c.value=5.001;c.save();expect(c.confirmation.current()).toBeNull();http.verify();f.destroy();});
 });
 describe('Settlement request identity',()=>{
+ it('retries the failed event selector independently and opens the existing settlement', () => {
+  const http = setup(SettlementsComponent, {org:'org'});
+  const page = TestBed.createComponent(SettlementsComponent).componentInstance;
+  const base = '/api/v1/organizations/org/settlements';
+  http.expectOne(base).flush({data:[], hasMore:false, nextCursor:null});
+  http.expectOne(base + '/events').flush({}, {status:503, statusText:'Unavailable'});
+  expect(page.eventsError()).toBeTruthy();
+  page.retry();
+  http.expectOne(base + '/events').flush([{id:'event', name:'Workshop', status:'COMPLETED'}]);
+  expect(page.eventsError()).toBe('');
+  expect(page.events()[0].id).toBe('event');
+  page.eventId = 'event';
+  page.check();
+  http.expectOne(base + '/eligibility/event').flush({eventId:'event', eligible:false, existingSettlementId:'batch'});
+  page.request();
+  expect(page.confirmation.current()).toBeNull();
+  page.open(page.preview()!.existingSettlementId!);
+  http.expectOne(base + '/batch').flush({id:'batch', status:'SETTLED'});
+  expect(page.selected()?.status).toBe('SETTLED');
+  http.verify();
+ });
  it('replays saved evidence exactly instead of replacing it with edited fields',()=>{const http=setup(SettlementsComponent),f=TestBed.createComponent(SettlementsComponent),c=f.componentInstance;http.expectOne('/api/v1/admin/settlements').flush({data:[],hasMore:false,nextCursor:null});const decision={kind:'PAID' as const,amountVnd:95000,reference:'MOCK-SETTLEMENT-ORIGINAL',occurredAt:'2026-11-20T00:00:00Z',evidence:'Existing verified evidence'};c.selected.set({id:'batch',organizationId:'org',eventId:'event',status:'PROCESSING',transferStatus:'UNKNOWN',transferReference:decision.reference,snapshot:{eventName:'Event',netVnd:95000} as never,decision,version:3,requestedAt:'2026-11-19T00:00:00Z',completedAt:null});c.reference='MOCK-SETTLEMENT-CHANGED';c.evidence='New unrelated evidence';c.settle();c.confirmation.resolve(true);const r=http.expectOne('/api/v1/admin/settlements/batch/settle');expect(r.request.body).toEqual(decision);r.flush({...c.selected(),pendingReason:'Still pending'});http.expectOne('/api/v1/admin/settlements').flush({data:[],hasMore:false,nextCursor:null});expect(c.notice()).toBe('Still pending');http.verify();f.destroy();});
 });
 import { SettingsComponent } from './settings.component';

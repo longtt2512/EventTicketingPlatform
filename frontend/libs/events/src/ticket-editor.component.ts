@@ -2,11 +2,11 @@ import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, Input, Ou
 import { FormsModule, NgForm } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
-import { FORM_FEEDBACK, ConfirmDialogComponent, ConfirmationState } from '@event-ticketing/ui';
+import { FORM_FEEDBACK, ConfirmDialogComponent, ConfirmationState, IconComponent } from '@event-ticketing/ui';
 import { EventApi, eventError } from './event-api';
 import { EventDetail, TicketType, label, money, dateTime, localTime, utcTime } from './event-models';
 @Component({
-    selector: 'etp-ticket-editor', imports: [FormsModule, ...FORM_FEEDBACK, ConfirmDialogComponent], changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './ticket-editor.component.html', styleUrl: './ticket-editor.component.scss'
+    selector: 'etp-ticket-editor', imports: [FormsModule, ...FORM_FEEDBACK, ConfirmDialogComponent, IconComponent], changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './ticket-editor.component.html', styleUrl: './ticket-editor.component.scss'
 })
 export class TicketEditorComponent {
  @Input({required:true}) event!:EventDetail;@Input() readonly=false;@Output() prepareDetails=new EventEmitter<void>();@Output() changed=new EventEmitter<EventDetail>();@ViewChild('ticketForm') form?:NgForm;
@@ -33,15 +33,34 @@ export class TicketEditorComponent {
   if(this.total()-(this.selected?.quota??0)+this.quota>(this.event.capacity??0)){invalid('quota',`Tổng số lượng vé vượt sức chứa ${this.event.capacity??0} chỗ. Hãy giảm số lượng vé hoặc tăng sức chứa ở bước Địa điểm.`);return;}
   if(!Number.isInteger(this.maxPerOrder)||this.maxPerOrder<1||this.maxPerOrder>this.quota){invalid('maxPerOrder','Số vé tối đa mỗi đơn phải từ 1 đến số lượng vé của hạng này.');return;}
   let saleStart:string,saleEnd:string;
-  try{saleStart=utcTime(this.saleStart,this.event.timezone)!;saleEnd=utcTime(this.saleEnd,this.event.timezone)!;}catch{invalid('saleStart','Chọn ngày và giờ bán vé hợp lệ trong múi giờ sự kiện.');return;}
-  if(!saleStart||!saleEnd||saleStart>=saleEnd){invalid('saleEnd','Thời gian đóng bán phải sau thời gian mở bán.');return;}
+  const locked = this.event.status === 'PUBLISHED' ? this.selected : null;
+  try {
+   saleStart = locked?.saleStart ?? utcTime(this.saleStart, this.event.timezone, this.selected?.saleStart)!;
+   saleEnd = locked?.saleEnd ?? utcTime(this.saleEnd, this.event.timezone, this.selected?.saleEnd)!;
+  } catch {
+   invalid('saleStart','Chọn ngày và giờ bán vé hợp lệ trong múi giờ sự kiện.');
+   return;
+  }
+  if(!saleStart||!saleEnd||Date.parse(saleStart)>=Date.parse(saleEnd)){invalid('saleEnd','Thời gian đóng bán phải sau thời gian mở bán.');return;}
   if(!this.event.startAt||Date.parse(saleEnd)>Date.parse(this.event.startAt)){invalid('saleEnd','Thời gian đóng bán không được sau giờ bắt đầu sự kiện.');return;}
-  const data={name:this.name.trim(),description:this.description,price:this.price,quota:this.quota,maxPerOrder:this.maxPerOrder,saleStart,saleEnd};
+  const data = {
+   name: locked?.name ?? this.name.trim(), description: locked?.description ?? this.description,
+   price: this.price, quota: this.quota, maxPerOrder: locked?.maxPerOrder ?? this.maxPerOrder,
+   saleStart, saleEnd
+  };
   const submit=()=>{this.busy.set(true);this.clearFeedback();this.api.ticket(this.event.organizationId,this.event.id,this.selected?.version??this.event.version,data,this.selected?.id).pipe(takeUntilDestroyed(this.destroy),finalize(()=>this.busy.set(false))).subscribe({next:e=>{this.form?.resetForm();this.editing.set(false);this.changed.emit(e);this.message.set('Đã lưu hạng vé.');},error:e=>this.error.set(eventError(e))});};
   if(this.event.status==='PUBLISHED')this.confirmation.ask({title:'Cập nhật hạng vé đang bán?',subject:this.name,description:`Giá mới ${money(this.price)}, số lượng ${this.quota} vé. Các giữ chỗ và giao dịch trước đó giữ nguyên giá.`,confirmLabel:'Cập nhật hạng vé'},submit);else submit();
  }
  pause(ticket:TicketType){
-  this.clearFeedback();const pause=!ticket.paused;this.confirmation.ask({title:pause?'Tạm dừng bán hạng vé?':'Tiếp tục bán hạng vé?',subject:ticket.name,description:pause?'Ngừng nhận giữ chỗ mới. Các giữ chỗ hợp lệ hiện có vẫn được giữ.':'Vé chỉ mở bán trong khoảng thời gian đã thiết lập.',confirmLabel:pause?'Tạm dừng bán':'Tiếp tục bán'},()=>{
+  this.clearFeedback();
+  const pause = !ticket.paused;
+  this.confirmation.ask({
+   title: pause ? 'Tạm dừng bán hạng vé?' : 'Tiếp tục bán hạng vé?',
+   subject: ticket.name,
+   description: pause ? 'Ngừng nhận giữ chỗ mới. Các giữ chỗ hợp lệ hiện có vẫn được giữ.' : 'Vé chỉ mở bán trong khoảng thời gian đã thiết lập.',
+   confirmLabel: pause ? 'Tạm dừng bán' : 'Tiếp tục bán',
+   danger: pause
+  }, () => {
    this.busy.set(true);this.clearFeedback();this.api.pause(this.event.organizationId,this.event.id,ticket.id,ticket.version,pause).pipe(takeUntilDestroyed(this.destroy),finalize(()=>this.busy.set(false))).subscribe({next:e=>{this.changed.emit(e);this.message.set(pause?'Đã tạm dừng bán.':'Đã tiếp tục bán.');},error:e=>this.error.set(eventError(e))});
   });
  }

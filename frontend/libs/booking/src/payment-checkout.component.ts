@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { IconComponent } from '@event-ticketing/ui';
+import { IconComponent, refreshOnReturn } from '@event-ticketing/ui';
 import { BookingApi, bookingError } from './booking-api';
 import { CheckoutSession, Order, countdown, remainingSeconds } from './booking-models';
 import { money } from '../../events/src/event-models';
@@ -33,14 +34,37 @@ export class PaymentCheckoutComponent {
  private poll?:ReturnType<typeof setTimeout>;
 
  constructor() {
+  refreshOnReturn(() => void this.load(), () => this.loading() || this.busy());
   const timer=setInterval(()=>this.tick(),250);
   inject(DestroyRef).onDestroy(()=>{this.destroyed=true;this.cardNumber='';clearInterval(timer);clearTimeout(this.poll);});
   void this.load();
  }
  get validCard():boolean {return /^[0-9]{16}$/.test(this.cardNumber.replace(/ /g,''));}
- private tick():void {
-  const s=this.session();
-  if(s)this.remaining.set(remainingSeconds(s.attempt.methodExpiresAt??s.attempt.expiresAt,s.serverTime,performance.now()-this.loadedAt));
+ get canSelect(): boolean {
+  const order = this.order();
+  const attempt = this.session()?.attempt;
+  return !!order?.paymentDeadline && order.status === 'PENDING_PAYMENT' && order.eventStatus === 'PUBLISHED'
+   && order.paymentStatus === 'PENDING' && order.activeAttemptId === attempt?.id
+   && attempt?.status === 'PENDING' && !attempt.paymentMethod && !attempt.scenario;
+ }
+
+ get methodWarning(): string {
+  const minimum = this.session()?.minimumSecondsByMethod[this.method];
+  if (minimum === undefined) return 'Phương thức này đang tạm thời gián đoạn. Vui lòng chọn phương thức khác.';
+  if (this.remaining() <= minimum) return 'Không còn đủ thời gian để hoàn tất phương thức này trước khi hết hạn giữ vé hoặc sự kiện bắt đầu.';
+  return '';
+ }
+
+ private tick(): void {
+  const session = this.session();
+  if (!session) return;
+  const attempt = session.attempt;
+  const elapsed = performance.now() - this.loadedAt;
+  const expiry = attempt.methodExpiresAt ?? attempt.expiresAt;
+  const deadline = this.order()?.paymentDeadline;
+  let remaining = remainingSeconds(expiry, session.serverTime, elapsed);
+  if (deadline) remaining = Math.min(remaining, remainingSeconds(deadline, session.serverTime, elapsed));
+  this.remaining.set(remaining);
  }
  private async accept(s:CheckoutSession):Promise<void> {
   if(this.destroyed)return;
@@ -59,18 +83,43 @@ export class PaymentCheckoutComponent {
   try {
    const s=await firstValueFrom(this.api.paymentSession(this.id));
    await this.accept(s);
-   if(!this.order()&&!this.destroyed)this.order.set(await firstValueFrom(this.api.order(s.attempt.orderId)));
+   if (!this.destroyed && s.attempt.status === 'PENDING' && (!this.order() || !s.attempt.paymentMethod)) {
+    this.order.set(await firstValueFrom(this.api.order(s.attempt.orderId)));
+    this.tick();
+   }
   } catch(e) {if(!this.destroyed)this.error.set(bookingError(e));}
   finally {this.loading.set(false);this.schedule();}
  }
  async submit():Promise<void> {
   this.submitted=true;
-  if(this.busy()||this.loading()||this.remaining()<=0||(this.method==='CARD'&&!this.validCard))return;
-  this.busy.set(true);this.error.set('');clearTimeout(this.poll);
+  this.tick();
+  if (this.busy() || this.loading() || !this.canSelect || this.methodWarning ||
+      this.remaining() <= 0 || (this.method === 'CARD' && !this.validCard)) return;
+  this.busy.set(true);
+  this.error.set('');
+  clearTimeout(this.poll);
+  let conflict: string | undefined;
   try {
-   const s=await firstValueFrom(this.api.selectPaymentMethod(this.id,this.method,this.method==='CARD'?this.cardNumber.replace(/ /g,''):undefined));
-   this.cardNumber='';await this.accept(s);
-  } catch(e) {this.error.set(bookingError(e));}
-  finally {this.busy.set(false);this.schedule();}
+   const card = this.method === 'CARD' ? this.cardNumber.replace(/ /g, '') : undefined;
+   const session = await firstValueFrom(this.api.selectPaymentMethod(this.id, this.method, card));
+   this.cardNumber = '';
+   await this.accept(session);
+  } catch (error) {
+   if (error instanceof HttpErrorResponse && error.status === 409) {
+    // The order, selected method or deadline may have changed in another tab.
+    conflict = bookingError(error);
+    this.order.set(null);
+   } else {
+    this.error.set(bookingError(error));
+   }
+  } finally {
+   this.busy.set(false);
+   this.schedule();
+  }
+  if (conflict && !this.destroyed) {
+   await this.load();
+   if (!this.canSelect) this.cardNumber = '';
+   if (!this.error() && this.canSelect) this.error.set(conflict);
+  }
  }
 }

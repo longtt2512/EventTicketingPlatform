@@ -94,7 +94,7 @@ public class ReceiptService {
       return;
     }
     if (r.status().equals("SUCCESS"))
-      db.update("update payment.attempts set status='SUCCESS',outcome_at=case when status in ('PENDING','FAILED') then clock_timestamp() else outcome_at end,updated_at=clock_timestamp() where id=?", r.attemptId());
+      db.update("update payment.attempts set status='SUCCESS',result=case when status='EXPIRED' then 'PENDING' else result end,outcome_at=case when status in ('PENDING','FAILED','EXPIRED') then clock_timestamp() else outcome_at end,updated_at=clock_timestamp() where id=?", r.attemptId());
     else
       db.update("update payment.attempts set status='FAILED',outcome_at=clock_timestamp(),updated_at=clock_timestamp() where id=? and status='PENDING'", r.attemptId());
     // An already successful attempt cannot be downgraded by a later failure.

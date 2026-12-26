@@ -11,6 +11,7 @@ import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class EventRepository {
@@ -24,6 +25,7 @@ public class EventRepository {
     this.db = db;
   }
 
+  @Transactional(readOnly = true)
   public EventView get(UUID id) {
     return db.query("select * from event_commerce.events where id=?", this::map, id).stream().findFirst().orElseThrow(EventRepository::missing);
   }
@@ -33,6 +35,7 @@ public class EventRepository {
     return get(id);
   }
 
+  @Transactional(readOnly = true)
   public List<EventView> list(UUID org) {
     return db.query("select * from event_commerce.events where organization_id=? order by created_at desc,id", this::map, org);
   }

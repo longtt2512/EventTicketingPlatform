@@ -75,10 +75,11 @@ public class IssuanceService {
     if (!event.organizationId().equals(order.organizationId()))
       throw new IllegalArgumentException("Event organization mismatch");
     gates.snapshot(event);
+    String eventName = order.eventName() == null || order.eventName().isBlank() ? event.name() : order.eventName();
     db.queryForList("select order_id from ticket_admission.issuance_obligations where order_id=? for update", id);
     if (gates.frozen(event.id())) {
       if (db.update("update ticket_admission.issuance_obligations set state='CANCELLED',completed_at=clock_timestamp() where order_id=? and state='PENDING'", id) == 1)
-        facts.emit(id, "ticket.order.cancelled.v1", Map.of("orderId", id, "customerId", order.customerId(), "eventId", event.id()));
+        facts.emit(id, "ticket.order.cancelled.v1", Map.of("orderId", id, "customerId", order.customerId(), "eventId", event.id(), "eventName", eventName));
       return;
     }
     if (!"PENDING".equals(db.queryForObject("select state from ticket_admission.issuance_obligations where order_id=?", String.class, id)))
@@ -93,6 +94,6 @@ public class IssuanceService {
         if (inserted == 1) facts.ticket(ticket, "ticket.ticket.issued.v1");
       }
     db.update("update ticket_admission.issuance_obligations set state='READY',completed_at=clock_timestamp(),attempts=attempts+1 where order_id=?", id);
-    facts.emit(id, "ticket.order.ready.v1", Map.of("orderId", id, "customerId", order.customerId(), "eventId", event.id(), "eventName", order.eventName()));
+    facts.emit(id, "ticket.order.ready.v1", Map.of("orderId", id, "customerId", order.customerId(), "eventId", event.id(), "eventName", eventName));
   }
 }

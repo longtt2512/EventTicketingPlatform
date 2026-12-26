@@ -25,5 +25,33 @@ export class BookingApi {
 }
 export function bookingError(e:unknown):string{if(e instanceof HttpErrorResponse){const code=e.error?.code;if(typeof code==='string'&&/^(ORDER_|PAYMENT_|VERIFIED_CUSTOMER|PRICE_CHANGED|TERMS_|LIMIT_|TICKETS_|INSUFFICIENT_|IDEMPOTENCY_|EVENT_UNAVAILABLE|COMMERCE_|INVALID_)/.test(code)&&typeof e.error?.detail==='string')return e.error.detail;}return errorMessage(e);}
 /** Persist only a request identity, never customer/contact/payment information. */
-export function requestKey(scope:string):string{try{const name=`etp-request:${scope}`;const existing=sessionStorage.getItem(name);if(existing)return existing;const key=crypto.randomUUID();sessionStorage.setItem(name,key);return key;}catch{return crypto.randomUUID();}}
-export function clearRequestKey(scope:string):void{try{sessionStorage.removeItem(`etp-request:${scope}`);}catch{/* Storage may be disabled. */}}
+const inMemory = new Map<string, string>();
+
+export function pendingRequest(scope: string): string | null {
+ const fallback = inMemory.get(scope);
+ if (fallback) return fallback;
+ try {
+  return sessionStorage.getItem(`etp-request:${scope}`);
+ } catch {
+  return null;
+ }
+}
+
+export function requestKey(scope: string, value?: string): string {
+ const existing = pendingRequest(scope);
+ if (existing) return existing;
+ const key = value ?? crypto.randomUUID();
+ try {
+  sessionStorage.setItem(`etp-request:${scope}`, key);
+ } catch {
+  inMemory.set(scope, key);
+ }
+ return key;
+}
+
+export function clearRequestKey(scope: string): void {
+ inMemory.delete(scope);
+ try {
+  sessionStorage.removeItem(`etp-request:${scope}`);
+ } catch { /* Storage may be disabled. */ }
+}

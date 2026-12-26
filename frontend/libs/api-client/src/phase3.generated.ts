@@ -402,6 +402,12 @@ export interface components {
             items: components["schemas"]["OrderItem"][];
             /** Format: date-time */
             serverTime: string;
+            /**
+             * Format: date-time
+             * @description Earlier of the hold expiry and event start. Null when the order cannot accept payment.
+             */
+            paymentDeadline: string | null;
+            canRebook: boolean;
             canPay: boolean;
             canCancel: boolean;
             canConfirmFree: boolean;
@@ -583,6 +589,10 @@ export interface components {
             /** Format: date-time */
             serverTime: string;
             qrDataUri: string | null;
+            /** @description Time needed for each available method, including provider and outbox polling. */
+            minimumSecondsByMethod: {
+                [key: string]: number;
+            };
         };
         MethodSelection: {
             /** @enum {string} */

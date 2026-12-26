@@ -25,7 +25,8 @@ public final class OrderModels {
                       Instant createdAt,
                       Instant updatedAt, Instant confirmedAt, String paymentStatus, UUID activeAttemptId,
                       List<Item> items,
-                      Instant serverTime, boolean canPay, boolean canCancel, boolean canConfirmFree, long version) {
+                      Instant serverTime, Instant paymentDeadline, boolean canRebook,
+                      boolean canPay, boolean canCancel, boolean canConfirmFree, long version) {
   }
 
   public record Page(List<Order> data, boolean hasMore, String nextCursor) {

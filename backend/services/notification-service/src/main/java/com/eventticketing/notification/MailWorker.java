@@ -27,14 +27,39 @@ public class MailWorker {
   @Scheduled(fixedDelayString = "${app.mail.poll-millis:2000}", initialDelayString = "${app.mail.poll-millis:2000}")
   @Transactional
   public void deliver() {
-    for (var r : db.queryForList("select * from notification.email_deliveries where delivered_at is null and available_at<=clock_timestamp() order by created_at limit 20 for update skip locked")) {
+    for (var r : db.queryForList("select * from notification.email_deliveries where delivered_at is null and skipped_at is null and available_at<=clock_timestamp() order by created_at limit 20 for update skip locked")) {
       try {
+        UUID order = (UUID) r.get("order_id");
+        // A delayed confirmation must not supersede an already sent cancellation.
+        if (db.update("""
+            update notification.email_deliveries set skipped_at=clock_timestamp()
+            where order_id=? and exists (select 1 from notification.ticket_deliveries
+              where order_id=? and kind='CANCELLED' and delivered_at is not null)
+            """, order, order) > 0) continue;
         var contact = identity.read((UUID) r.get("customer_id"));
         var message = new SimpleMailMessage();
         message.setFrom("no-reply@event-ticketing.local");
         message.setTo(contact.email());
-        message.setSubject("Xác nhận đơn hàng Event Ticketing");
-        message.setText("Đơn hàng của bạn đã được xác nhận.\nSự kiện: " + r.get("event_name") + "\nMã đơn: " + r.get("order_id") + "\nTổng giá vé: " + r.get("total_vnd") + " VND\nVé điện tử đang được phát hành. Bạn sẽ nhận thêm email khi vé sẵn sàng.\nXem trạng thái hiện tại: " + web + "/account/orders/" + r.get("order_id"));
+        String link = web + "/account/orders/" + order;
+        if ("en".equals(contact.locale())) {
+          message.setSubject("Order confirmation - Event Ticketing");
+          message.setText("""
+              Your order has been confirmed.
+              Event: %s
+              Order ID: %s
+              Total: %s VND
+              We'll email you when your tickets are ready.
+              View your order: %s""".formatted(r.get("event_name"), order, r.get("total_vnd"), link));
+        } else {
+          message.setSubject("Xác nhận đơn hàng Event Ticketing");
+          message.setText("""
+              Đơn hàng của bạn đã được xác nhận.
+              Sự kiện: %s
+              Mã đơn: %s
+              Tổng giá vé: %s VND
+              Bạn sẽ nhận thêm email khi vé sẵn sàng.
+              Xem trạng thái hiện tại: %s""".formatted(r.get("event_name"), order, r.get("total_vnd"), link));
+        }
         mail.send(message);
         db.update("update notification.email_deliveries set delivered_at=clock_timestamp(),attempts=attempts+1 where order_id=?", r.get("order_id"));
       } catch (RuntimeException ex) {
