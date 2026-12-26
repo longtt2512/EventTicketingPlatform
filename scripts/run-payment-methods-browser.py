@@ -49,6 +49,7 @@ try:
     pending=stage('invalid-config')
     set_config('QR_PAYMENT','success')
     stage('config-recovered',pending)
+    stage('visual-review')
     print('Total:',sum(x['passed'] for x in reports),'browser checks passed.')
 finally:
     for row in original:

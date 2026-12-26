@@ -5,7 +5,7 @@ async page => {
  const check=(ok,name)=>{if(!ok)throw new Error(name);checks.push(name);};
  const api=async(path,data)=>{const r=await page.request.fetch(new URL(base).origin+'/api/v1'+path,{method:data?'POST':'GET',data,headers:{Authorization:'Bearer '+token,'Idempotency-Key':crypto.randomUUID()}});if(!r.ok())throw new Error(path+': '+r.status());return r.json();};
  const waitOrder=async(id,predicate)=>{for(let n=0;n<80;n++){const o=await api('/orders/'+id);if(predicate(o))return o;await new Promise(r=>setTimeout(r,250));}throw new Error('Order did not settle');};
- const create=async()=>{const q=await api('/events/'+f.phase3Event+'/booking');const o=await api('/orders/reservations',{eventId:f.phase3Event,selectionVersion:q.selectionVersion,termsAccepted:true,lines:[{ticketTypeId:f.paidTicket,quantity:1}]});const a=await api('/orders/'+o.id+'/payment-attempts',{});await page.goto(base+a.redirectUrl);await page.getByRole('heading',{name:'Bạn muốn thanh toán bằng cách nào?',exact:true}).waitFor();await page.waitForFunction(()=>document.querySelector('.payment-submit')&&!document.querySelector('.payment-submit').disabled);return {o,a};};
+ const create=async({expectDisabled=false}={})=>{const q=await api('/events/'+f.phase3Event+'/booking');const o=await api('/orders/reservations',{eventId:f.phase3Event,selectionVersion:q.selectionVersion,termsAccepted:true,lines:[{ticketTypeId:f.paidTicket,quantity:1}]});const a=await api('/orders/'+o.id+'/payment-attempts',{});await page.goto(base+a.redirectUrl);await page.getByRole('heading',{name:'Bạn muốn thanh toán bằng cách nào?',exact:true}).waitFor();await page.locator(expectDisabled ? '.payment-submit:disabled' : '.payment-submit:enabled').waitFor();return {o,a};};
  const capture=async(name,widths=[1440,390,320])=>{for(const width of widths){await page.setViewportSize({width,height:1000});await page.evaluate(()=>document.fonts.ready);check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' fits '+width);await page.screenshot({path:`output/playwright/payment-methods-${name}-${width}.png`,fullPage:true,animations:'disabled'});}await page.setViewportSize({width:1440,height:1000});};
  const startQr=async()=>{await page.getByRole('button',{name:'Hiển thị mã QR',exact:true}).click();await page.getByRole('img',{name:'Mã QR thanh toán cho giao dịch này',exact:true}).waitFor();};
  const result=async(x,status)=>{await page.waitForURL('**/payment/result/'+x.o.id,{timeout:25000});const o=await waitOrder(x.o.id,o=>status==='SUCCESS'?o.status==='CONFIRMED':o.paymentStatus==='FAILED');await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.getByRole('heading',{name:status==='SUCCESS'?'Đã xác nhận':'Thanh toán chưa thành công',exact:true}).waitFor();check(o.paymentStatus===status,'Backend confirms '+status);return o;};
@@ -29,7 +29,23 @@ async page => {
   }else if(f.stage==='snapshot-resume'){
    const x=f.snapshot;await page.goto(base+'/payment/checkout/'+x.a.id);await result(x,'SUCCESS');check(true,'Database changes do not rewrite an already-started QR');
   }else if(f.stage==='invalid-config'){
-   const x=await create();await page.getByRole('button',{name:'Hiển thị mã QR',exact:true}).click();await page.getByRole('alert').waitFor();check((await api('/payment-sessions/'+x.a.id)).attempt.paymentMethod===null,'Invalid configuration fails without scheduling payment');check((await page.getByRole('alert').innerText()).includes('gián đoạn'),'Configuration error provides customer recovery');await capture('unavailable',[390]);return {passed:checks.length,checks,errors,serverErrors,snapshot:x};
+   const x = await create({expectDisabled:true});
+   const warning = page.getByRole('alert').filter({hasText:'gián đoạn'});
+   await warning.waitFor();
+   check(await page.getByRole('button',{name:'Hiển thị mã QR',exact:true}).isDisabled(),
+     'Unavailable QR is disabled before submission');
+   const rejected = await page.request.post(base+'/api/v1/payment-sessions/'+x.a.id+'/method', {
+    headers:{Authorization:'Bearer '+token}, data:{method:'QR'}
+   });
+   check(rejected.status()===409, 'Server also rejects submission with invalid QR configuration');
+   const session = await api('/payment-sessions/'+x.a.id);
+   check(session.attempt.paymentMethod===null && session.attempt.availableAt===null,
+     'Invalid configuration fails without scheduling payment');
+   await capture('unavailable',[390]);
+   await page.getByRole('radio',{name:/Thanh toán qua thẻ/}).check();
+   await page.locator('.payment-submit:enabled').waitFor();
+   check(await warning.count()===0, 'A configured card remains available during the QR outage');
+   return {passed:checks.length,checks,errors,serverErrors,snapshot:x};
   }else if(f.stage==='config-recovered'){
    const x=f.snapshot;await page.goto(base+'/payment/checkout/'+x.a.id);await startQr();await result(x,'SUCCESS');check(true,'Corrected SQL configuration takes effect without restart');
   }else{

@@ -7,7 +7,41 @@ async page => {
  const api=async(path,opts={},actor=token)=>{const r=await page.request.fetch(new URL(base).origin+'/api/v1'+path,{...opts,headers:{...(actor?{Authorization:'Bearer '+actor}:{}),...opts.headers}});if(!r.ok())throw new Error(`API ${path}: ${r.status()}`);return r.status()===204?null:r.json();};
  const poll=async(fn,test,label)=>{for(let i=0;i<60;i++){const r=await fn();if(test(r))return r;await new Promise(r=>setTimeout(r,500));}throw new Error(label);};
  const capture=async(p,name)=>{for(const width of [1440,768,390]){await p.setViewportSize({width,height:1000});await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:`output/playwright/phase4-${name}-${width}.png`,fullPage:true});check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' fits '+width);}await p.setViewportSize({width:1440,height:1000});};
- const installCamera=async(p,image)=>{await p.evaluate(async image=>{const img=new Image();img.src=image;await img.decode();const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;const ctx=canvas.getContext('2d');const draw=()=>{ctx.fillStyle='white';ctx.fillRect(0,0,640,480);ctx.drawImage(img,128,48,384,384);};draw();navigator.mediaDevices.getUserMedia=async()=>{const stream=canvas.captureStream(12);const timer=setInterval(draw,80);stream.getTracks().forEach(t=>{const stop=t.stop.bind(t);t.stop=()=>{clearInterval(timer);stop();};});window.__phase4Stream=stream;return stream;};navigator.mediaDevices.enumerateDevices=async()=>[];},image);};
+ const installCamera = async (p, image) => p.evaluate(async source => {
+  const img = new Image();
+  img.src = source;
+  await img.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = 640;
+  canvas.height = 480;
+  const ctx = canvas.getContext('2d');
+  // A static, pixel-aligned frame repeats the same decoder scanlines forever.
+  // Move the original ticket through several camera poses without changing its payload.
+  const poses = [[384,0], [360,3], [320,-5], [384,90], [300,7], [384,180], [340,-2]];
+  let frame = 0;
+  const draw = () => {
+   const [size, angle] = poses[Math.floor(frame++ / 4) % poses.length];
+   ctx.fillStyle = 'white';
+   ctx.fillRect(0, 0, canvas.width, canvas.height);
+   ctx.save();
+   ctx.translate(320, 240);
+   ctx.rotate(angle * Math.PI / 180);
+   ctx.drawImage(img, -size / 2, -size / 2, size, size);
+   ctx.restore();
+  };
+  draw();
+  navigator.mediaDevices.getUserMedia = async () => {
+   const stream = canvas.captureStream(12);
+   const timer = setInterval(draw, 80);
+   for (const track of stream.getTracks()) {
+    const stop = track.stop.bind(track);
+    track.stop = () => { clearInterval(timer); stop(); };
+   }
+   window.__phase4Stream = stream;
+   return stream;
+  };
+  navigator.mediaDevices.enumerateDevices = async () => [];
+ }, image);
  const scan=async(id,expected='Check-in thành công')=>{await staff.goto(staffBase+'/check-in/events/'+f.phase4Event+'/scan');await staff.getByRole('button',{name:'Bật camera',exact:true}).waitFor();const detail=await api('/tickets/'+id);await installCamera(staff,detail.qrImage);const request=staff.waitForRequest(r=>r.url().endsWith('/scan')&&r.method()==='POST');await staff.getByRole('button',{name:'Bật camera',exact:true}).click();raw=(await request).postDataJSON().credential;await staff.getByRole('heading',{name:expected,exact:true}).waitFor();check(await staff.evaluate(()=>window.__phase4Stream.getTracks().every(t=>t.readyState==='ended')),'Camera tracks stop after decoding');};
  const book=async(free)=>{await page.goto(base+'/booking/'+f.phase4Event);await page.getByLabel('Số lượng '+(free?'Vé cộng đồng':'Vé tiêu chuẩn'),{exact:true}).fill('4');await page.getByRole('checkbox',{name:'Tôi đồng ý điều khoản tham dự'}).check();const response=page.waitForResponse(r=>r.url().endsWith('/orders/reservations')&&r.request().method()==='POST');await page.getByRole('button',{name:'Tiếp tục thanh toán',exact:true}).click();const o=await(await response).json();await page.waitForURL('**/checkout/'+o.id);await page.getByRole('checkbox',{name:'Tôi đã kiểm tra đơn và đồng ý điều khoản'}).check();await page.getByRole('button',{name:free?'Xác nhận đơn miễn phí':/^Thanh toán [0-9]/,exact:true}).click();if(!free){await page.waitForURL('**/payment/checkout/*');await page.getByRole('button',{name:'Hiển thị mã QR',exact:true}).click();}await page.waitForURL('**/payment/result/'+o.id);await poll(()=>api('/orders/'+o.id+'/tickets'),r=>r.status==='READY','Issuance did not finish');await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.getByRole('link',{name:'Xem vé của đơn hàng',exact:true}).waitFor();return o;};
  try {
